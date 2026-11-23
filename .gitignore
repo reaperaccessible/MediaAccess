@@ -88,3 +88,6 @@ MediaAccess_audio_diagnostic.txt
 Output/
 Wav_Files/
 (Wav_Files)/
+
+# Build logs
+build_log/
