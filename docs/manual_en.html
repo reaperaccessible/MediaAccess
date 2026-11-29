@@ -407,7 +407,7 @@
 </table>
 
 <h3>From one song to the next: the crossfade</h3>
-<p>In a playlist or a folder of audio files, MediaAccess can fade the end of a song into the next one, as on the radio: a few seconds before the end, the next song rises while the first one goes down. <kbd>F</kbd> turns the crossfade on or off and announces "Crossfade on" or "Crossfade off". The same command is a check item of the <strong>Playback</strong> menu, and of the main window's context menu (<kbd>Applications</kbd> key or <kbd>Shift</kbd>+<kbd>F10</kbd>), which also offers shuffle (<kbd>H</kbd>) and the repeat mode (<kbd>E</kbd>). The crossfade is off at first launch; its settings are in the <strong>Crossfade</strong> tab of the Options (<a href="#options">section 22</a>).</p>
+<p>In a playlist or a folder of audio files, MediaAccess can fade the end of a song into the next one, as on the radio: a few seconds before the end, the next song rises while the first one goes down. <kbd>F</kbd> turns the crossfade on or off and announces "Crossfade on" or "Crossfade off". The same command is a check item of the <strong>Playback</strong> menu, and of the main window's context menu (<kbd>Applications</kbd> key or <kbd>Shift</kbd>+<kbd>F10</kbd>), which also offers shuffle (<kbd>H</kbd>), the repeat mode (<kbd>E</kbd>) and the bookmarks (<a href="#bookmarks">section 10</a>). The crossfade is off at first launch; its settings are in the <strong>Crossfade</strong> tab of the Options (<a href="#options">section 22</a>).</p>
 <ul>
   <li><strong>Duration and shape.</strong> The fade lasts 6 seconds by default, from 1 to 15. This is the duration you hear, even when the tempo or the rate is changed, and never more than half of the shorter of the two songs. The smooth shape keeps the same level all through the fade; the linear shape leaves a slight dip in the middle.</li>
   <li><strong>Silence does not count.</strong> MediaAccess measures, in the background, the silence at the end of the current song and at the start of the next one: the fade begins where the music really stops, and the next song starts where its music begins.</li>
@@ -650,11 +650,21 @@
 <thead><tr><th>Key</th><th>Action</th></tr></thead>
 <tbody>
 <tr><td><kbd>M</kbd></td><td>Add a bookmark at the current position</td></tr>
+<tr><td><kbd>Shift</kbd>+<kbd>M</kbd></td><td>Add a named bookmark</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>M</kbd></td><td>Open the bookmarks manager</td></tr>
 </tbody>
 </table>
-<p>In the manager, a filter shows only the current file's bookmarks or all bookmarks. <kbd>Enter</kbd> jumps to the bookmark, <kbd>Delete</kbd> removes it. Bookmarks are persisted in a SQLite database.</p>
-<p>Two actions, <strong>"Previous bookmark"</strong> and <strong>"Next bookmark"</strong> (in <strong>Tools → Actions</strong>, with no default shortcut — assign your own), jump straight to the adjacent bookmark of the current file without opening the manager; MediaAccess announces "Bookmark N of M".</p>
+<p>A bookmark marks a place in an audio or video file, so you can come back to it later. <kbd>M</kbd> adds one at once, with no name, and MediaAccess says "Bookmark added". <kbd>Shift</kbd>+<kbd>M</kbd> first asks for its name, for example "Chorus" or "Start of the solo": type it, then press <kbd>Enter</kbd>. The position is taken when you press the key: playback goes on while you type, and the bookmark stays in the right place. <kbd>Escape</kbd> cancels. A name helps you find your way when a file has many bookmarks.</p>
+<p>There is no bookmark for what is not a file: a radio, a YouTube video, a web address, nor for an audio CD track, which would not find its disc again. MediaAccess then says "No bookmark here". Books have their own bookmarks, with a note (<a href="#books">section 26</a>).</p>
+<p>The bookmarks manager (<kbd>Ctrl</kbd>+<kbd>M</kbd>) shows the bookmarks of the current file, or all bookmarks, depending on the <strong>Show</strong> filter. Each line gives the bookmark's name, if it has one, then the time, for example "Chorus, 1 minute 23 seconds"; with all bookmarks, the file name follows. In the list:</p>
+<ul>
+  <li><kbd>Enter</kbd> goes to the bookmark;</li>
+  <li><kbd>F2</kbd> renames it: the current name is already written, and an erased name leaves a bookmark with no name;</li>
+  <li><kbd>Delete</kbd> removes it;</li>
+  <li>the <kbd>Applications</kbd> key (or <kbd>Shift</kbd>+<kbd>F10</kbd>) opens a menu with these three commands.</li>
+</ul>
+<p>Two actions, <strong>"Previous bookmark"</strong> and <strong>"Next bookmark"</strong>, jump to the adjacent bookmark of the current file without opening the manager. They have no key at first: give them the one you like in <strong>Tools → Actions</strong> (<kbd>F4</kbd>). MediaAccess says "Bookmark 2 of 5", followed by the bookmark's name if it has one.</p>
+<p>The context menu of the main window (<kbd>Applications</kbd> key or <kbd>Shift</kbd>+<kbd>F10</kbd>) also lets you add a bookmark, add a named bookmark and open the manager.</p>
 
 <h3>Recent files</h3>
 <p>The <strong>File → Recent Files</strong> submenu lists up to 10 recently opened files.</p>
@@ -1629,6 +1639,7 @@
 <tr><td><kbd>R</kbd></td><td>Start/stop recording</td></tr>
 <tr><td><kbd>U</kbd></td><td>Mute</td></tr>
 <tr><td><kbd>M</kbd></td><td>Add bookmark</td></tr>
+<tr><td><kbd>Shift</kbd>+<kbd>M</kbd></td><td>Add named bookmark</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>M</kbd></td><td>Bookmark manager</td></tr>
 <tr><td><kbd>A</kbd></td><td>Audio device selection menu</td></tr>
 <tr><td><kbd>P</kbd></td><td>Effect presets menu</td></tr>

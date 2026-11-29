@@ -85,6 +85,10 @@ void ShowSaveEffectPresetDialog();
 void ShowOptionsDialog();
 void AuditOptionsLayout();  // Help menu — finds truncated controls in current language
 void ShowBookmarksDialog();
+// v2.80 — M (named=false) and Shift+M (named=true); says "No bookmark here"
+// when what is playing cannot take one (book, YouTube, radio, CD track).
+void AddBookmarkHere(bool named, HWND owner);
+bool BookmarkTargetHere(std::wstring& path);
 void ShowSongHistoryDialog();
 void ShowRadioDialog();
 void AddCurrentStreamToFavorites();

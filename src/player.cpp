@@ -3479,9 +3479,18 @@ static std::vector<Bookmark> BookmarksForCurrentFileSorted() {
     for (const auto& bm : GetAllBookmarks()) {
         if (_wcsicmp(bm.filePath.c_str(), cur.c_str()) == 0) v.push_back(bm);
     }
-    std::sort(v.begin(), v.end(),
-              [](const Bookmark& a, const Bookmark& b) { return a.position < b.position; });
+    std::sort(v.begin(), v.end(), [](const Bookmark& a, const Bookmark& b) {
+        return a.position != b.position ? a.position < b.position : a.id < b.id;
+    });
     return v;
+}
+
+// v2.80 — one sentence: "Bookmark 2 of 5, Chorus". The seek itself stays
+// silent, or the time would be said first (two voices for one key).
+static void SpeakBookmarkPosition(const std::vector<Bookmark>& v, size_t i) {
+    std::string s = Ts("Bookmark ") + std::to_string(i + 1) + " " + Ts("of ") + std::to_string(v.size());
+    if (!v[i].name.empty()) s += ", " + WideToUtf8(v[i].name);
+    Speak(s);
 }
 
 void SeekToNextBookmark() {
@@ -3490,8 +3499,8 @@ void SeekToNextBookmark() {
     double pos = GetCurrentPosition();
     for (size_t i = 0; i < v.size(); i++) {
         if (v[i].position > pos + 0.5) {  // 0.5s tolerance, like SeekToNextChapter
-            SeekToPosition(v[i].position);
-            Speak(Ts("Bookmark ") + std::to_string(i + 1) + " " + Ts("of ") + std::to_string(v.size()));
+            SeekToPosition(v[i].position, false);
+            SpeakBookmarkPosition(v, i);
             return;
         }
     }
@@ -3504,8 +3513,8 @@ void SeekToPrevBookmark() {
     double pos = GetCurrentPosition();
     for (int i = (int)v.size() - 1; i >= 0; i--) {
         if (v[i].position < pos - 0.5) {
-            SeekToPosition(v[i].position);
-            Speak(Ts("Bookmark ") + std::to_string(i + 1) + " " + Ts("of ") + std::to_string(v.size()));
+            SeekToPosition(v[i].position, false);
+            SpeakBookmarkPosition(v, i);
             return;
         }
     }

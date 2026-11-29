@@ -565,6 +565,9 @@ void RegisterPlayerTranslations() {
     AddTranslation("fr", "No next bookmark", L"Aucun signet suivant");
     AddTranslation("en", "No previous bookmark", L"No previous bookmark");
     AddTranslation("fr", "No previous bookmark", L"Aucun signet précédent");
+    // v2.80 — named bookmarks
+    AddTranslation("en", "No bookmark here", L"No bookmark here");
+    AddTranslation("fr", "No bookmark here", L"Pas de signet ici");
     AddTranslation("en", "Could not read this cue sheet.",
                    L"Could not read this cue sheet.");
     AddTranslation("fr", "Could not read this cue sheet.",

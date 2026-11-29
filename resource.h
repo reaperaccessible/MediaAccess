@@ -487,6 +487,12 @@
 #define IDM_BOOKMARK_LIST   801
 #define IDM_BOOKMARK_PREV   802   // Feature #9 (Romain) — seek to previous media bookmark
 #define IDM_BOOKMARK_NEXT   803   // Feature #9 (Romain) — seek to next media bookmark
+#define IDM_BOOKMARK_ADD_NAMED 804 // v2.80 (Spring) — Shift+M: add a bookmark and type its name
+#define IDD_BOOKMARK_NAME   805   // v2.80 — one-line name of a bookmark (add or rename)
+#define IDC_BOOKMARK_NAME_EDIT 806
+#define IDM_BOOKMARK_CTX_GO     807   // v2.80 — bookmarks manager context menu
+#define IDM_BOOKMARK_CTX_RENAME 808
+#define IDM_BOOKMARK_CTX_DELETE 809
 #define IDD_BOOKMARKS       810
 #define IDC_BOOKMARK_LIST   811
 #define IDC_BOOKMARK_FILTER 812

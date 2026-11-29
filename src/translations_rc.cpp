@@ -1096,10 +1096,29 @@ void RegisterRcTranslations() {
     AddTranslation("en", "&Show:", L"&Show:");
     AddTranslation("fr", "&Show:", L"&Afficher :");
 
-    AddTranslation("en", "Enter = jump, Delete = remove, Escape = close",
-                   L"Enter = jump, Delete = remove, Escape = close");
-    AddTranslation("fr", "Enter = jump, Delete = remove, Escape = close",
-                   L"Entrée = aller, Suppr = retirer, Échap = fermer");
+    AddTranslation("en", "Enter = jump, F2 = rename, Delete = remove, Escape = close",
+                   L"Enter = jump, F2 = rename, Delete = remove, Escape = close");
+    AddTranslation("fr", "Enter = jump, F2 = rename, Delete = remove, Escape = close",
+                   L"Entrée = aller, F2 = renommer, Suppr = supprimer, Échap = fermer");
+
+    // DIALOG: IDD_BOOKMARK_NAME (v2.80) — add (Shift+M) or rename (F2) a bookmark
+    AddTranslation("en", "Bookmark &name:", L"Bookmark &name:");
+    AddTranslation("fr", "Bookmark &name:", L"&Nom du signet :");
+    AddTranslation("en", "Rename bookmark", L"Rename bookmark");
+    AddTranslation("fr", "Rename bookmark", L"Renommer le signet");
+    // Context menus (v2.80): bookmarks manager and main window
+    AddTranslation("en", "Go to bookmark", L"Go to bookmark");
+    AddTranslation("fr", "Go to bookmark", L"Aller au signet");
+    AddTranslation("en", "Rename", L"Rename");
+    AddTranslation("fr", "Rename", L"Renommer");
+    AddTranslation("en", "Delete", L"Delete");
+    AddTranslation("fr", "Delete", L"Supprimer");
+    AddTranslation("en", "Enter", L"Enter");
+    AddTranslation("fr", "Enter", L"Entrée");
+    AddTranslation("en", "Del", L"Del");
+    AddTranslation("fr", "Del", L"Suppr");
+    AddTranslation("en", "Add named bookmark", L"Add named bookmark");
+    AddTranslation("fr", "Add named bookmark", L"Ajouter un signet nommé");
 
     // ===================================================================
     // DIALOG: IDD_SONG_HISTORY - "Song History"

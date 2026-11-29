@@ -408,7 +408,7 @@
 </table>
 
 <h3>D'une chanson à l'autre : le fondu enchaîné</h3>
-<p>Dans une liste de lecture ou un dossier de fichiers audio, MediaAccess peut fondre la fin d'une chanson dans la suivante, comme à la radio : quelques secondes avant la fin, la suivante monte pendant que la première descend. <kbd>F</kbd> allume ou éteint le fondu enchaîné et annonce « Fondu enchaîné activé » ou « Fondu enchaîné désactivé ». La même commande est une case à cocher du menu <strong>Lecture</strong>, et du menu contextuel de la fenêtre principale (touche <kbd>Applications</kbd> ou <kbd>Maj</kbd>+<kbd>F10</kbd>), qui donne aussi la lecture aléatoire (<kbd>H</kbd>) et le mode répétition (<kbd>E</kbd>). Le fondu enchaîné est éteint au premier lancement ; ses réglages sont dans l'onglet <strong>Fondu enchaîné</strong> des Options (<a href="#options">section 22</a>).</p>
+<p>Dans une liste de lecture ou un dossier de fichiers audio, MediaAccess peut fondre la fin d'une chanson dans la suivante, comme à la radio : quelques secondes avant la fin, la suivante monte pendant que la première descend. <kbd>F</kbd> allume ou éteint le fondu enchaîné et annonce « Fondu enchaîné activé » ou « Fondu enchaîné désactivé ». La même commande est une case à cocher du menu <strong>Lecture</strong>, et du menu contextuel de la fenêtre principale (touche <kbd>Applications</kbd> ou <kbd>Maj</kbd>+<kbd>F10</kbd>), qui donne aussi la lecture aléatoire (<kbd>H</kbd>), le mode répétition (<kbd>E</kbd>) et les signets (<a href="#signets">section 10</a>). Le fondu enchaîné est éteint au premier lancement ; ses réglages sont dans l'onglet <strong>Fondu enchaîné</strong> des Options (<a href="#options">section 22</a>).</p>
 <ul>
   <li><strong>La durée et la forme.</strong> Le fondu dure 6 secondes par défaut, de 1 à 15. C'est la durée que vous entendez, même quand le tempo ou la vitesse sont changés, et jamais plus que la moitié de la plus courte des deux chansons. La forme douce garde le même niveau tout au long du fondu ; la forme linéaire laisse un léger creux au milieu.</li>
   <li><strong>Le silence ne compte pas.</strong> MediaAccess mesure, en arrière-plan, le silence à la fin de la chanson en cours et au début de la suivante : le fondu commence là où la musique s'arrête vraiment, et la suivante démarre là où sa musique commence.</li>
@@ -651,11 +651,21 @@
 <thead><tr><th>Touche</th><th>Action</th></tr></thead>
 <tbody>
 <tr><td><kbd>M</kbd></td><td>Ajouter un signet à la position actuelle</td></tr>
+<tr><td><kbd>Maj</kbd>+<kbd>M</kbd></td><td>Ajouter un signet nommé</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>M</kbd></td><td>Ouvrir le gestionnaire de signets</td></tr>
 </tbody>
 </table>
-<p>Dans le gestionnaire, un filtre permet d'afficher uniquement les signets du fichier en cours ou tous les signets. <kbd>Entrée</kbd> saute au signet, <kbd>Suppr</kbd> supprime. Les signets sont persistés dans une base SQLite.</p>
-<p>Deux actions <strong>« Signet précédent »</strong> et <strong>« Signet suivant »</strong> (dans <strong>Outils → Actions</strong>, sans raccourci par défaut — assignez celui de votre choix) permettent de sauter directement au signet voisin du fichier en cours, sans ouvrir le gestionnaire ; MediaAccess annonce «&nbsp;Signet N sur M&nbsp;».</p>
+<p>Un signet marque un endroit d'un fichier audio ou vidéo, pour y revenir plus tard. <kbd>M</kbd> l'ajoute tout de suite, sans nom, et MediaAccess dit « Signet ajouté ». <kbd>Maj</kbd>+<kbd>M</kbd> demande d'abord son nom, par exemple « Refrain » ou « Début du solo » : tapez-le, puis <kbd>Entrée</kbd>. La position est prise au moment où vous appuyez sur la touche : la lecture continue pendant que vous tapez, et le signet reste au bon endroit. <kbd>Échap</kbd> annule. Un nom donne un repère quand un même fichier a beaucoup de signets.</p>
+<p>Il n'y a pas de signet pour ce qui n'est pas un fichier : une radio, une vidéo YouTube, une adresse web, ni pour une piste de CD audio, qui ne retrouverait pas son disque. MediaAccess dit alors « Pas de signet ici ». Les livres ont leurs propres signets, avec une note (<a href="#livres">section 26</a>).</p>
+<p>Le gestionnaire de signets (<kbd>Ctrl</kbd>+<kbd>M</kbd>) montre les signets du fichier en cours, ou tous les signets, selon le filtre <strong>Afficher</strong>. Chaque ligne donne le nom du signet, s'il en a un, puis le temps, par exemple « Refrain, 1 minute 23 secondes » ; avec tous les signets, le nom du fichier suit. Dans la liste :</p>
+<ul>
+  <li><kbd>Entrée</kbd> va au signet ;</li>
+  <li><kbd>F2</kbd> le renomme : le nom actuel est déjà écrit, et un nom effacé laisse un signet sans nom ;</li>
+  <li><kbd>Suppr</kbd> le supprime ;</li>
+  <li>la touche <kbd>Applications</kbd> (ou <kbd>Maj</kbd>+<kbd>F10</kbd>) ouvre un menu avec ces trois commandes.</li>
+</ul>
+<p>Deux actions, <strong>« Signet précédent »</strong> et <strong>« Signet suivant »</strong>, sautent au signet voisin du fichier en cours sans ouvrir le gestionnaire. Elles n'ont pas de touche au départ : donnez-leur celle de votre choix dans <strong>Outils → Actions</strong> (<kbd>F4</kbd>). MediaAccess dit « Signet 2 sur 5 », suivi du nom du signet s'il en a un.</p>
+<p>Le menu contextuel de la fenêtre principale (touche <kbd>Applications</kbd> ou <kbd>Maj</kbd>+<kbd>F10</kbd>) propose aussi d'ajouter un signet, d'ajouter un signet nommé et d'ouvrir le gestionnaire.</p>
 
 <h3>Fichiers récents</h3>
 <p>Le menu <strong>Fichier → Fichiers récents</strong> liste jusqu'à 10 fichiers récemment ouverts.</p>
@@ -1626,6 +1636,7 @@
 <tr><td><kbd>R</kbd></td><td>Démarrer/arrêter l'enregistrement</td></tr>
 <tr><td><kbd>U</kbd></td><td>Muet</td></tr>
 <tr><td><kbd>M</kbd></td><td>Ajouter un signet</td></tr>
+<tr><td><kbd>Maj</kbd>+<kbd>M</kbd></td><td>Ajouter un signet nommé</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>M</kbd></td><td>Gestionnaire de signets</td></tr>
 <tr><td><kbd>A</kbd></td><td>Menu de sélection du périphérique audio</td></tr>
 <tr><td><kbd>P</kbd></td><td>Menu des préréglages d'effets</td></tr>

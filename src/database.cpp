@@ -225,6 +225,11 @@ bool InitDatabase() {
     sqlite3_exec(g_db, "ALTER TABLE podcast_subscriptions ADD COLUMN sort_order INTEGER DEFAULT 0;",
                  nullptr, nullptr, nullptr);
 
+    // v2.80 — bookmarks: an optional name given by the user (Shift+M, F2 in
+    // the manager). Empty means no name; older versions ignore the column.
+    sqlite3_exec(g_db, "ALTER TABLE bookmarks ADD COLUMN name TEXT DEFAULT '';",
+                 nullptr, nullptr, nullptr);
+
     // ---- song_history ------------------------------------------------
     // Captured stream metadata (ICY title changes from BASS_SYNC_META).
     // Append-only; the Now Playing dialog truncates display to the last N.
@@ -439,19 +444,21 @@ double LoadFilePositionDB(const std::wstring& filePath) {
 }
 
 // Add a bookmark, returns the bookmark ID or -1 on failure
-int AddBookmark(const std::wstring& filePath, double position) {
+int AddBookmark(const std::wstring& filePath, double position, const std::wstring& name) {
     if (!g_db) return -1;
 
     std::string pathUtf8 = WideToUtf8(filePath);
+    std::string nameUtf8 = WideToUtf8(name);
 
     const char* sql =
-        "INSERT INTO bookmarks (path, position, created) VALUES (?, ?, ?);";
+        "INSERT INTO bookmarks (path, position, created, name) VALUES (?, ?, ?, ?);";
 
     sqlite3_stmt* stmt = nullptr;
     if (sqlite3_prepare_v2(g_db, sql, -1, &stmt, nullptr) == SQLITE_OK) {
         sqlite3_bind_text(stmt, 1, pathUtf8.c_str(), -1, SQLITE_TRANSIENT);
         sqlite3_bind_double(stmt, 2, position);
         sqlite3_bind_int64(stmt, 3, static_cast<sqlite3_int64>(time(nullptr)));
+        sqlite3_bind_text(stmt, 4, nameUtf8.c_str(), -1, SQLITE_TRANSIENT);
 
         if (sqlite3_step(stmt) == SQLITE_DONE) {
             sqlite3_finalize(stmt);
@@ -460,6 +467,24 @@ int AddBookmark(const std::wstring& filePath, double position) {
         sqlite3_finalize(stmt);
     }
     return -1;
+}
+
+// v2.80 — give a bookmark a name (empty = no name)
+bool RenameBookmark(int id, const std::wstring& name) {
+    if (!g_db) return false;
+
+    std::string nameUtf8 = WideToUtf8(name);
+    const char* sql = "UPDATE bookmarks SET name = ? WHERE id = ?;";
+
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(g_db, sql, -1, &stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(stmt, 1, nameUtf8.c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_int(stmt, 2, id);
+        int rc = sqlite3_step(stmt);
+        sqlite3_finalize(stmt);
+        return rc == SQLITE_DONE && sqlite3_changes(g_db) > 0;
+    }
+    return false;
 }
 
 // Remove a bookmark by ID
@@ -508,7 +533,7 @@ std::vector<Bookmark> GetAllBookmarks() {
     std::vector<Bookmark> bookmarks;
     if (!g_db) return bookmarks;
 
-    const char* sql = "SELECT id, path, position, created FROM bookmarks ORDER BY created DESC;";
+    const char* sql = "SELECT id, path, position, created, name FROM bookmarks ORDER BY created DESC, id DESC;";
 
     sqlite3_stmt* stmt = nullptr;
     if (sqlite3_prepare_v2(g_db, sql, -1, &stmt, nullptr) == SQLITE_OK) {
@@ -522,7 +547,11 @@ std::vector<Bookmark> GetAllBookmarks() {
             bm.position = sqlite3_column_double(stmt, 2);
             bm.timestamp = sqlite3_column_int64(stmt, 3);
 
-            // Create display name: filename @ position
+            const char* nameUtf8 = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 4));
+            bm.name = Utf8ToWide(nameUtf8 ? nameUtf8 : "");
+
+            // Fallback text: filename @ position. The bookmarks manager builds
+            // its own spoken text from the fields (v2.80).
             bm.displayName = ExtractFilename(bm.filePath) + L" @ " + FormatPosition(bm.position);
 
             bookmarks.push_back(bm);

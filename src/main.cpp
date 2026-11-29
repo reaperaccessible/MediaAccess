@@ -257,6 +257,7 @@ static bool IsWindowOpeningGlobalCommand(int cmd) {
     switch (cmd) {
         case IDM_SHOW_TRACK_LIST:   // GLOBAL_CUE_TRACK_LIST
         case IDM_BOOKMARK_LIST:     // GLOBAL_BOOKMARK_LIST
+        case IDM_BOOKMARK_ADD_NAMED: // GLOBAL_BOOKMARK_ADD_NAMED (v2.80) — opens the name dialog
         case IDM_FILE_YOUTUBE:      // GLOBAL_YOUTUBE
         case IDM_PLAY_JUMPTOTIME:   // GLOBAL_JUMP_TO_TIME
         case IDM_SLEEP_TIMER_OPEN:  // GLOBAL_SLEEP_TIMER_OPEN
@@ -299,6 +300,16 @@ static void ShowMainContextMenu(HWND hwnd, LPARAM lParam) {
                 IDM_PLAY_CROSSFADE_TOGGLE, xf.c_str());
     AppendMenuW(menu, MF_STRING | (g_shuffle ? MF_CHECKED : 0), IDM_PLAY_SHUFFLE, sh.c_str());
     AppendMenuW(menu, MF_STRING, IDM_PLAY_REPEAT_TOGGLE, rp.c_str());
+    // v2.80 — bookmarks (not while a book is open: books have their own)
+    if (!mediaaccess::DaisyIsActive()) {
+        std::wstring bmAdd   = std::wstring(T("Add bookmark")) + MainMenuKeyHint("BOOKMARK_ADD");
+        std::wstring bmNamed = std::wstring(T("Add named bookmark")) + MainMenuKeyHint("BOOKMARK_ADD_NAMED");
+        std::wstring bmList  = std::wstring(T("Bookmarks")) + MainMenuKeyHint("BOOKMARK_LIST");
+        AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(menu, MF_STRING, IDM_BOOKMARK_ADD, bmAdd.c_str());
+        AppendMenuW(menu, MF_STRING, IDM_BOOKMARK_ADD_NAMED, bmNamed.c_str());
+        AppendMenuW(menu, MF_STRING, IDM_BOOKMARK_LIST, bmList.c_str());
+    }
     int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, pt.x, pt.y, 0, hwnd, nullptr);
     DestroyMenu(menu);
     if (cmd) SendMessageW(hwnd, WM_COMMAND, MAKEWPARAM(cmd, 0), 0);
@@ -1957,13 +1968,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                     ShowAboutDialog(hwnd);
                     break;
                 case IDM_BOOKMARK_ADD:
-                    if (g_currentTrack >= 0 && g_currentTrack < static_cast<int>(g_playlist.size())) {
-                        double pos = GetCurrentPosition();
-                        int id = AddBookmark(g_playlist[g_currentTrack], pos);
-                        if (id >= 0) {
-                            Speak(Ts("Bookmark added"));
-                        }
-                    }
+                    AddBookmarkHere(false, hwnd);
+                    break;
+                case IDM_BOOKMARK_ADD_NAMED:   // v2.80 (Spring) — Shift+M
+                    AddBookmarkHere(true, hwnd);
                     break;
                 case IDM_BOOKMARK_LIST:
                     ShowBookmarksDialog();

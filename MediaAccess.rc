@@ -9,8 +9,8 @@ IDI_APPICON ICON "MediaAccess.ico"
 // ASCII only (rc.exe mojibake risk). FILEVERSION is hardcoded: bump it each
 // release to match include/mediaaccess/version.h (build_new.bat passes no /D to rc).
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION    2,79,0,0
- PRODUCTVERSION 2,79,0,0
+ FILEVERSION    2,80,0,0
+ PRODUCTVERSION 2,80,0,0
  FILEFLAGSMASK  0x3fL
  FILEFLAGS      0x0L
  FILEOS         VOS__WINDOWS32
@@ -23,12 +23,12 @@ BEGIN
     BEGIN
       VALUE "CompanyName",      "ReaperAccessible"
       VALUE "FileDescription",  "MediaAccess - accessible audio and video player"
-      VALUE "FileVersion",      "2.79"
+      VALUE "FileVersion",      "2.80"
       VALUE "InternalName",     "MediaAccess"
       VALUE "LegalCopyright",   "Copyright (C) 2026 ReaperAccessible. GPL-3.0."
       VALUE "OriginalFilename", "MediaAccess.exe"
       VALUE "ProductName",      "MediaAccess"
-      VALUE "ProductVersion",   "2.79"
+      VALUE "ProductVersion",   "2.80"
     END
   END
   BLOCK "VarFileInfo"
@@ -524,9 +524,21 @@ FONT 8, "MS Shell Dlg"
 BEGIN
     LTEXT           "&Show:", -1, 7, 10, 25, 10
     COMBOBOX        IDC_BOOKMARK_FILTER, 35, 8, 120, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Enter = jump, Delete = remove, Escape = close", -1, 165, 10, 178, 10
+    LTEXT           "Enter = jump, F2 = rename, Delete = remove, Escape = close", -1, 165, 4, 178, 20
     LISTBOX         IDC_BOOKMARK_LIST, 7, 26, 336, 198, LBS_NOTIFY | WS_VSCROLL | WS_TABSTOP
     PUSHBUTTON      "Close", IDCANCEL, 293, 230, 50, 14
+END
+
+// v2.80 (Spring) — name of a bookmark: Shift+M (add) and F2 in the manager (rename)
+IDD_BOOKMARK_NAME DIALOGEX 0, 0, 240, 70
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Add bookmark"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT           "Bookmark &name:", -1, 7, 10, 150, 10
+    EDITTEXT        IDC_BOOKMARK_NAME_EDIT, 7, 24, 226, 14, ES_AUTOHSCROLL
+    DEFPUSHBUTTON   "OK", IDOK, 125, 48, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 180, 48, 50, 14
 END
 
 IDD_SONG_HISTORY DIALOGEX 0, 0, 400, 260

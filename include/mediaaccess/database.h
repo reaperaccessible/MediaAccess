@@ -12,6 +12,7 @@ struct Bookmark {
     double position;
     std::wstring displayName;  // filename + position for display
     int64_t timestamp;
+    std::wstring name;         // v2.80 — optional name given by the user (empty = none)
 };
 
 // Radio station structure
@@ -139,7 +140,8 @@ void SaveFilePositionDB(const std::wstring& filePath, double position);
 double LoadFilePositionDB(const std::wstring& filePath);
 
 // Bookmark operations
-int AddBookmark(const std::wstring& filePath, double position);
+int AddBookmark(const std::wstring& filePath, double position, const std::wstring& name = L"");
+bool RenameBookmark(int id, const std::wstring& name);   // v2.80
 bool RemoveBookmark(int id);
 std::vector<Bookmark> GetAllBookmarks();
 
