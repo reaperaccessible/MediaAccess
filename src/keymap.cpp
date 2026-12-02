@@ -679,6 +679,30 @@ static bool ResolveSameCategoryDuplicates(KeyMap& km)
     return changed;
 }
 
+// v2.81 (Spring) — before v1.75 the FR-FR default put BOOKMARK_ADD on the
+// comma (the place of the US M key). v1.75 fixed the default, but a keymap
+// saved before that kept it, and the v1.75 dedup then gave the comma to
+// BOOKMARK_ADD (B < S) and left SEEK_UNIT_DECREASE with no key: the comma
+// added a bookmark and M did nothing. Nobody chooses that on purpose, so a
+// plain comma on BOOKMARK_ADD goes back to M, and the comma back to the
+// smaller seek unit when it has no key. Runs before MergeMissingDefaults.
+// Returns true if the keymap changed.
+static bool FixOldBookmarkComma(KeyMap& km)
+{
+    const Shortcut comma{ VK_OEM_COMMA, false, false, false };
+    const Shortcut m{ 'M', false, false, false };
+    const std::vector<Shortcut>* bm = km.GetShortcuts("BOOKMARK_ADD");
+    if (!bm || std::find(bm->begin(), bm->end(), comma) == bm->end()) return false;
+    km.RemoveShortcut("BOOKMARK_ADD", comma);
+    if (km.FindActionFor(m, ActionCategory::Main).empty()) km.AddShortcut("BOOKMARK_ADD", m);
+    const std::vector<Shortcut>* su = km.GetShortcuts("SEEK_UNIT_DECREASE");
+    if ((!su || su->empty()) && km.FindActionFor(comma, ActionCategory::Main).empty()) {
+        km.AddShortcut("SEEK_UNIT_DECREASE", comma);
+    }
+    OutputDebugStringW(L"[MediaAccess] Keymap: old comma bookmark key moved back to M\n");
+    return true;
+}
+
 // v1.74 — Extracted from LoadActiveKeyMapAtStartup so the same logic runs
 // for every keymap load path (startup AND combo switch via LoadKeyMapByName).
 //
@@ -809,6 +833,7 @@ bool LoadKeyMapByName(const std::string& name, std::string* errorOut)
     // duplicate present in the file and the dispatcher would shadow one
     // of the actions unpredictably.
     bool dedupedAtLoad = ResolveSameCategoryDuplicates(km);
+    if (FixOldBookmarkComma(km)) dedupedAtLoad = true;   // v2.81
 
     // v1.74 — same merge step the startup loader runs. Without this, a
     // keymap selected through the combo would silently miss defaults for
@@ -993,6 +1018,7 @@ void LoadActiveKeyMapAtStartup()
     // hand-edited files, imported keymaps, or stale shipped defaults.
     // Silent first-wins resolution; see ResolveSameCategoryDuplicates.
     bool dedupedAtStartup = ResolveSameCategoryDuplicates(km);
+    if (FixOldBookmarkComma(km)) dedupedAtStartup = true;   // v2.81
 
     // v1.74 — merge step extracted to MergeMissingDefaults so the combo
     // switch path (LoadKeyMapByName) gets the same self-healing behaviour.
