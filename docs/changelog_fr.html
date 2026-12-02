@@ -8,6 +8,9 @@
 </head>
 <body>
 <h1>MediaAccess - Journal des modifications</h1>
+<h2>Version 2.81</h2>
+<p>Correction : l'extraction de CD échouait quand le chemin d'un fichier dépassait la limite de Windows (259 caractères, dossier compris), par exemple avec un dossier de sortie profond et des noms d'album ou de titre très longs. MediaAccess disait alors « Impossible d'écrire dans le dossier », sans dire pourquoi. Il vérifie maintenant les chemins avant de lire le disque, et vous laisse le choix : raccourcir les noms, ou changer le dossier ou les noms.</p>
+<p>Quand un dossier ne peut pas être créé, MediaAccess en dit maintenant la cause quand Windows la donne : un nom trop long, ou une écriture refusée.</p>
 <h2>Version 2.80</h2>
 <p>Nouveau : des <strong>signets nommés</strong>. <kbd>Maj</kbd>+<kbd>M</kbd> ajoute un signet et demande son nom, par exemple « Refrain » : tapez-le, puis <kbd>Entrée</kbd>. La position est prise au moment de la touche, et la lecture continue pendant que vous tapez. <kbd>M</kbd> ajoute toujours un signet sans nom. Dans le gestionnaire de signets (<kbd>Ctrl</kbd>+<kbd>M</kbd>), <kbd>F2</kbd> renomme le signet choisi, et la touche <kbd>Applications</kbd> ouvre un menu : aller au signet, renommer, supprimer. Chaque ligne dit le nom du signet puis le temps en toutes lettres (« Refrain, 1 minute 23 secondes ») ; avec tous les signets, le nom du fichier suit. Les actions Signet précédent et Signet suivant disent aussi le nom (« Signet 2 sur 5, Refrain »). Proposé par <strong>Spring</strong>.</p>
 <p>Le menu contextuel de la fenêtre principale (touche <kbd>Applications</kbd> ou <kbd>Maj</kbd>+<kbd>F10</kbd>) propose maintenant aussi d'ajouter un signet, d'ajouter un signet nommé et d'ouvrir le gestionnaire de signets.</p>

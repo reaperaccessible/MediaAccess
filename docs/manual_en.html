@@ -1012,6 +1012,7 @@
   <li><strong>Opus</strong>: 160 kbps by default, from 96 to 256 kbps.</li>
 </ul>
 <p>The <strong>Output folder</strong> is your Music folder by default; <strong>Browse</strong> picks another one. MediaAccess creates one folder per album in it, by default <code>Album artist\Album (year)</code>, and names the files <code>01 - Title</code>; a box set gives <code>1-01 - Title</code>, a compilation <code>01 - Artist - Title</code>. Characters Windows refuses in a name become dashes. These templates can be changed in the options.</p>
+<p>Windows refuses a path longer than 259 characters, folder included. With a deep output folder and very long album or track names, a path can go past that limit. MediaAccess checks it before reading the disc, and lets you choose: <strong>Shorten the names</strong>, which cuts a little off the end of the longest names so that everything fits, then starts the extraction; or <strong>Change the folder or the names</strong>, which starts nothing and takes you back to the output folder. If the output folder itself is too long, MediaAccess asks you to choose a shorter one.</p>
 <p>Each file gets its tags (title, artist, album, album artist, year, track and disc numbers, genre, ISRC, MusicBrainz identifiers) and, when MusicBrainz has one, the album cover, which is also saved next to the files as <code>folder.jpg</code>. A <code>.cue</code> file and an <code>.m3u8</code> playlist are written in the album folder; MediaAccess plays the <code>.cue</code> file back as an album.</p>
 
 <h3>Extracting</h3>

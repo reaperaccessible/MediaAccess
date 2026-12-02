@@ -229,6 +229,16 @@ std::wstring FmtInt(const wchar_t* fmt, int n) {
     return buf;
 }
 
+// v2.81 — what to say when a folder cannot be made: the real cause when
+// Windows gives it (name too long, access refused), else the old sentence.
+std::wstring FolderError(int err, const std::wstring& folder) {
+    if (err == ERROR_FILENAME_EXCED_RANGE || err == ERROR_BUFFER_OVERFLOW)
+        return Fmt(T("The folder %ls is too long for Windows. Choose a shorter folder."), folder);
+    if (err == ERROR_ACCESS_DENIED || err == ERROR_WRITE_PROTECT)
+        return Fmt(T("Windows refuses to write in %ls. Choose another folder."), folder);
+    return Fmt(T("Cannot create the folder %ls. Choose another folder."), folder);
+}
+
 // Starts the encoder that writes `path` from the decoding stream.
 HENCODE StartEncoder(HSTREAM s, const RipJob& job, const RipTrack& t,
                      const std::wstring& path, const std::wstring& coverPath,
@@ -304,7 +314,14 @@ TrackResult RipOneTrack(const basscd::Api* cd, const RipJob& job, const RipTrack
     std::wstring partPath = finalPath + L".part";
     // A file template may hold a sub-folder ("%disc%\%track% - %title%").
     std::wstring parent = finalPath.substr(0, finalPath.find_last_of(L'\\'));
-    if (parent != job.folder) SHCreateDirectoryExW(nullptr, parent.c_str(), nullptr);
+    if (parent != job.folder) {
+        int mk = SHCreateDirectoryExW(nullptr, parent.c_str(), nullptr);
+        if (mk != ERROR_SUCCESS && mk != ERROR_ALREADY_EXISTS && mk != ERROR_FILE_EXISTS) {
+            LogF("CDRIP", "cannot create %ls: %d", parent.c_str(), mk);
+            PostError(notify, FolderError(mk, parent));
+            return TrackResult::Failed;
+        }
+    }
 
     HSTREAM s = cd->StreamCreate(job.drive.bassIndex, static_cast<DWORD>(t.index), BASS_STREAM_DECODE);
     if (!s) {
@@ -698,7 +715,8 @@ void Worker(RipJob job, HWND notify) {
     int mk = cd ? SHCreateDirectoryExW(nullptr, job.folder.c_str(), nullptr) : ERROR_INVALID_FUNCTION;
     if (!cd || (mk != ERROR_SUCCESS && mk != ERROR_ALREADY_EXISTS && mk != ERROR_FILE_EXISTS)) {
         LogF("CDRIP", "cannot create %ls: %d", job.folder.c_str(), mk);
-        PostError(notify, Fmt(T("Cannot create the folder %ls. Choose another folder."), job.folder));
+        PostError(notify, cd ? FolderError(mk, job.folder)
+                             : Fmt(T("Cannot create the folder %ls. Choose another folder."), job.folder));
         stopped = true;
     } else {
         // The read offset of this drive: saved (detected or typed), else

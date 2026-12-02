@@ -786,6 +786,31 @@ void RegisterUiTranslations() {
                          L"Cannot write to the folder %ls. Choose another folder.");
     AddTranslation("fr", "Cannot write to the folder %ls. Choose another folder.",
                          L"Impossible d'écrire dans le dossier %ls. Choisissez un autre dossier.");
+    // v2.81 — paths too long for Windows, and a clearer cause when a folder fails
+    AddTranslation("en", "The folder %ls is too long for Windows. Choose a shorter folder.",
+                         L"The folder %ls is too long for Windows. Choose a shorter folder.");
+    AddTranslation("fr", "The folder %ls is too long for Windows. Choose a shorter folder.",
+                         L"Le dossier %ls est trop long pour Windows. Choisissez un dossier plus court.");
+    AddTranslation("en", "The path of %d tracks is too long for Windows: %d characters, %d at most.",
+                         L"The path of %d tracks is too long for Windows: %d characters, %d at most.");
+    AddTranslation("fr", "The path of %d tracks is too long for Windows: %d characters, %d at most.",
+                         L"Le chemin de %d pistes est trop long pour Windows : %d caractères, %d au plus.");
+    AddTranslation("en", "The album folder is too long for Windows: %d characters, %d at most.",
+                         L"The album folder is too long for Windows: %d characters, %d at most.");
+    AddTranslation("fr", "The album folder is too long for Windows: %d characters, %d at most.",
+                         L"Le dossier de l'album est trop long pour Windows : %d caractères, %d au plus.");
+    AddTranslation("en", "MediaAccess can shorten the names, or you can choose a shorter folder or name template.",
+                         L"MediaAccess can shorten the names, or you can choose a shorter folder or name template.");
+    AddTranslation("fr", "MediaAccess can shorten the names, or you can choose a shorter folder or name template.",
+                         L"MediaAccess peut raccourcir les noms, ou vous pouvez choisir un dossier ou un modèle de nom plus court.");
+    AddTranslation("en", "&Shorten the names", L"&Shorten the names");
+    AddTranslation("fr", "&Shorten the names", L"&Raccourcir les noms");
+    AddTranslation("en", "&Change the folder or the names", L"&Change the folder or the names");
+    AddTranslation("fr", "&Change the folder or the names", L"&Changer le dossier ou les noms");
+    AddTranslation("en", "Windows refuses to write in %ls. Choose another folder.",
+                         L"Windows refuses to write in %ls. Choose another folder.");
+    AddTranslation("fr", "Windows refuses to write in %ls. Choose another folder.",
+                         L"Windows refuse d'écrire dans %ls. Choisissez un autre dossier.");
     AddTranslation("en", "Cannot create the folder %ls. Choose another folder.",
                          L"Cannot create the folder %ls. Choose another folder.");
     AddTranslation("fr", "Cannot create the folder %ls. Choose another folder.",

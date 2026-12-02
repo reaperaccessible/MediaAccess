@@ -1078,6 +1078,138 @@ std::wstring TrackFileName(int row) {
     return name.empty() ? Format(L"%02d", g_listContents.tracks[g_rowTrack[row]].number) : name;
 }
 
+// ---- Path length (v2.81) ----
+// Windows refuses a path of 260 characters or more, and a folder of 248 or
+// more, unless a system setting most people never turn on. Each name is
+// already 120 at most (CleanName), but the root folder, the album folder and
+// the file name together can go past it: the encoder then fails and the user
+// heard "Cannot write to the folder". Now the paths are measured before the
+// disc is read, and the user chooses: shorten the names, or change them.
+const size_t kMaxFilePath = 259;        // the longest file: "<name><ext>.pcm.part"
+const size_t kMaxFolderPath = 247;
+const size_t kLongestSuffix = 9;        // ".pcm.part"
+const size_t kListSuffix = 5;           // ".m3u8" (longer than ".cue" and ".log")
+const size_t kMinPart = 8;              // a shortened name keeps at least 8 characters
+
+// Cut the parts of a relative name ("Artist\Album") until it fits in `room`
+// characters, the longest part first. False when it cannot fit.
+bool ShortenToFit(std::wstring& rel, size_t room) {
+    if (rel.size() <= room) return true;
+    std::vector<std::wstring> parts;
+    for (size_t start = 0;;) {
+        size_t slash = rel.find(L'\\', start);
+        parts.push_back(rel.substr(start, slash == std::wstring::npos ? std::wstring::npos : slash - start));
+        if (slash == std::wstring::npos) break;
+        start = slash + 1;
+    }
+    auto total = [&]() {
+        size_t n = parts.size() - 1;    // the backslashes
+        for (const auto& p : parts) n += p.size();
+        return n;
+    };
+    // One character at a time from the longest part, so two long names are
+    // both shortened a little rather than one of them a lot.
+    while (total() > room) {
+        size_t longest = 0;
+        for (size_t i = 1; i < parts.size(); ++i) {
+            if (parts[i].size() >= parts[longest].size()) longest = i;   // the last one on a tie
+        }
+        std::wstring& p = parts[longest];
+        if (p.size() <= kMinPart) return false;
+        p.pop_back();
+        while (p.size() > 1 && (p.back() == L' ' || p.back() == L'.')) p.pop_back();
+    }
+    rel.clear();
+    for (size_t i = 0; i < parts.size(); ++i) rel += (i ? L"\\" : L"") + parts[i];
+    return true;
+}
+
+// The longest path the job would write, and how many tracks go past the limit.
+struct PathCheck { int tracksTooLong = 0; size_t longest = 0; bool folderTooLong = false; };
+
+PathCheck CheckPaths(const mediaaccess::RipJob& job) {
+    PathCheck c;
+    const size_t ext = wcslen(mediaaccess::RipFormatExtension(job.format));
+    if (job.folder.size() > kMaxFolderPath) c.folderTooLong = true;
+    c.longest = job.folder.size();
+    for (const auto& t : job.tracks) {
+        size_t len = job.folder.size() + 1 + t.fileName.size() + ext + kLongestSuffix;
+        if (len > c.longest) c.longest = len;
+        if (len > kMaxFilePath) ++c.tracksTooLong;
+    }
+    size_t list = job.folder.size() + 1 + job.listName.size() + kListSuffix;
+    if (list > kMaxFilePath && list > c.longest) c.longest = list;
+    return c;
+}
+
+// Shorten the album folder, then each file name, then the CUE/M3U8/log name.
+bool ShortenJobPaths(mediaaccess::RipJob& job, const std::wstring& rootDir, std::wstring& albumRel) {
+    if (rootDir.size() + 1 + kMinPart > kMaxFolderPath) return false;
+    if (!ShortenToFit(albumRel, kMaxFolderPath - rootDir.size() - 1)) return false;
+    job.folder = rootDir + L"\\" + albumRel;
+    const size_t ext = wcslen(mediaaccess::RipFormatExtension(job.format));
+    const size_t fixed = job.folder.size() + 1 + ext + kLongestSuffix;
+    if (fixed + kMinPart > kMaxFilePath) return false;
+    for (auto& t : job.tracks) {
+        if (!ShortenToFit(t.fileName, kMaxFilePath - fixed)) return false;
+    }
+    if (job.folder.size() + 1 + job.listName.size() + kListSuffix > kMaxFilePath) {
+        if (!ShortenToFit(job.listName, kMaxFilePath - job.folder.size() - 1 - kListSuffix)) return false;
+    }
+    return true;
+}
+
+// Too long: the user chooses. True = go on (names shortened), false = stop.
+bool AskAboutLongPaths(HWND dlg, mediaaccess::RipJob& job, const std::wstring& rootDir, std::wstring& albumRel) {
+    PathCheck c = CheckPaths(job);
+    bool listTooLong = job.folder.size() + 1 + job.listName.size() + kListSuffix > kMaxFilePath;
+    if (!c.folderTooLong && c.tracksTooLong == 0 && !listTooLong) return true;
+
+    mediaaccess::RipJob trial = job;
+    std::wstring trialRel = albumRel;
+    if (!ShortenJobPaths(trial, rootDir, trialRel)) {
+        // Even shortened, it cannot fit: the chosen folder itself is too long.
+        std::wstring msg = Format(T("The folder %ls is too long for Windows. Choose a shorter folder."), rootDir.c_str());
+        MessageBoxW(dlg, msg.c_str(), T("Extract audio CD"), MB_OK | MB_ICONWARNING);
+        SetFocus(GetDlgItem(dlg, IDC_CDRIP_FOLDER));
+        return false;
+    }
+    std::wstring msg;
+    if (c.tracksTooLong > 0) {
+        msg = Format(T("The path of %d tracks is too long for Windows: %d characters, %d at most."),
+                     c.tracksTooLong, (int)c.longest, (int)kMaxFilePath);
+    } else {
+        msg = Format(T("The album folder is too long for Windows: %d characters, %d at most."),
+                     (int)job.folder.size(), (int)kMaxFolderPath);
+    }
+    msg += L" ";
+    msg += T("MediaAccess can shorten the names, or you can choose a shorter folder or name template.");
+    const std::wstring shorten = T("&Shorten the names");
+    const std::wstring change = T("&Change the folder or the names");
+    TASKDIALOG_BUTTON buttons[] = { { IDYES, shorten.c_str() }, { IDNO, change.c_str() } };
+    TASKDIALOGCONFIG cfg = {};
+    cfg.cbSize = sizeof(cfg);
+    cfg.hwndParent = dlg;
+    cfg.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+    cfg.pszWindowTitle = T("Extract audio CD");
+    cfg.pszMainIcon = TD_WARNING_ICON;
+    cfg.pszContent = msg.c_str();
+    cfg.pButtons = buttons;
+    cfg.cButtons = 2;
+    cfg.nDefaultButton = IDYES;
+    int pressed = IDNO;
+    if (FAILED(TaskDialogIndirect(&cfg, &pressed, nullptr, nullptr))) {
+        pressed = MessageBoxW(dlg, msg.c_str(), T("Extract audio CD"), MB_YESNO | MB_ICONWARNING);
+    }
+    if (pressed != IDYES) {
+        SetFocus(GetDlgItem(dlg, IDC_CDRIP_FOLDER));
+        return false;
+    }
+    job = trial;
+    albumRel = trialRel;
+    return true;
+}
+
 // ---- Extraction ----
 
 void OnStart(HWND dlg, bool secureOverride = false) {
@@ -1134,6 +1266,9 @@ void OnStart(HWND dlg, bool secureOverride = false) {
     job.writeGain = g_opts.writeGain;
     job.discId = Utf8ToWide(g_lookup.discId);
     SaveRipSettings(dlg);
+
+    // v2.81 — a path too long for Windows: shorten the names, or stop here.
+    if (!AskAboutLongPaths(dlg, job, rootDir, albumRel)) return;
 
     // Never replace files without asking.
     const wchar_t* ext = mediaaccess::RipFormatExtension(job.format);

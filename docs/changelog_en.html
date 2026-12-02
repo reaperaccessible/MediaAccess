@@ -8,6 +8,9 @@
 </head>
 <body>
 <h1>MediaAccess - Changelog</h1>
+<h2>Version 2.81</h2>
+<p>Fix: the CD extraction failed when a file's path went past the Windows limit (259 characters, folder included), for example with a deep output folder and very long album or track names. MediaAccess then said "Cannot write to the folder", without saying why. It now checks the paths before reading the disc, and lets you choose: shorten the names, or change the folder or the names.</p>
+<p>When a folder cannot be created, MediaAccess now says why when Windows gives the cause: a name too long, or writing refused.</p>
 <h2>Version 2.80</h2>
 <p>New: <strong>named bookmarks</strong>. <kbd>Shift</kbd>+<kbd>M</kbd> adds a bookmark and asks for its name, for example "Chorus": type it, then press <kbd>Enter</kbd>. The position is taken when you press the key, and playback goes on while you type. <kbd>M</kbd> still adds a bookmark with no name. In the bookmarks manager (<kbd>Ctrl</kbd>+<kbd>M</kbd>), <kbd>F2</kbd> renames the selected bookmark, and the <kbd>Applications</kbd> key opens a menu: go to the bookmark, rename, delete. Each line says the bookmark's name, then the time in words ("Chorus, 1 minute 23 seconds"); with all bookmarks, the file name follows. The Previous bookmark and Next bookmark actions also say the name ("Bookmark 2 of 5, Chorus"). Suggested by <strong>Spring</strong>.</p>
 <p>The context menu of the main window (<kbd>Applications</kbd> key or <kbd>Shift</kbd>+<kbd>F10</kbd>) now also lets you add a bookmark, add a named bookmark and open the bookmarks manager.</p>
