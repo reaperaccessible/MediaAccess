@@ -46,6 +46,12 @@ int FindLoopbackForCurrentBassDevice();
 // so spurious endpoint notifications don't trigger a reroute/announcement.
 std::string CurrentDefaultRenderEndpointTail();
 
+// v2.82 — endpoint-id comparison helpers, shared with the MPV output choice.
+// EndpointGuidTailLower: the lowercased "{guid}" after the last '{'.
+// EndpointIdExactOrCase: equal exactly or ignoring case.
+std::string EndpointGuidTailLower(const char* id);
+bool EndpointIdExactOrCase(const char* a, const char* b);
+
 // Start loopback capture of device `bwaIndex`, encoding to `outputPath`.
 //   format : 0=WAV, 1=MP3, 2=OGG, 3=FLAC (same numbering as g_recordFormat).
 //   bitrate: kbps for MP3/OGG (ignored for WAV/FLAC).

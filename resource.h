@@ -224,6 +224,7 @@
 #define WM_YT_BATCH_PROGRESS (WM_USER + 13) // v2.12 — "Download all" per-item progress (wParam=done, lParam=total)
 #define WM_YT_BATCH_DONE     (WM_USER + 14) // v2.12 — "Download all" finished (lParam = YtBatchResult* heap)
 #define WM_YT_DESC_READY     (WM_USER + 15) // v2.27 — background description fetch finished (lParam = YtDescResult* heap). (WM_USER+10 is WM_TRAYICON.)
+#define WM_MPV_AUDIO_FAIL     (WM_USER + 60) // v2.82 — mpv could not open the chosen output -> "auto" on the UI thread
 #define WM_SUBTITLE_AUTOSTART (WM_USER + 16) // mpv FILE_LOADED -> (re)start the Edge subtitle reader on the UI thread
 #define WM_SUBTITLE_READY     (WM_USER + 17) // background cue extraction done (lParam = SubPrepResult* heap)
 #define WM_BOOKEDGE_READY     (WM_USER + 18) // v2.48 — Edge synth ready for the current book paragraph (wParam=gen, lParam=segIdx)

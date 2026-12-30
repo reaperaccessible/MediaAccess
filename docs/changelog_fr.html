@@ -8,6 +8,10 @@
 </head>
 <body>
 <h1>MediaAccess - Journal des modifications</h1>
+<h2>Version 2.82</h2>
+<p>Correction : MediaAccess pouvait se fermer brusquement à l'ouverture de certains fichiers MP3, selon le logiciel qui avait écrit leurs étiquettes (titre, artiste, pochette). C'était le cas des étiquettes dans l'ancien format ID3v2.2 avec une pochette, et de certaines étiquettes abîmées. Ces fichiers s'ouvrent maintenant, et leurs étiquettes sont lues. Merci à <strong>Jack</strong>.</p>
+<p>Correction : les vidéos jouaient toujours sur le périphérique audio par défaut de Windows. Elles jouent maintenant sur le périphérique choisi dans MediaAccess (options, menu des périphériques ou slots audio), et suivent ses changements, même pendant la lecture. Merci à <strong>Jack</strong>.</p>
+<p>Le commentaire d'un MP3 (touche des étiquettes) ne commence plus par trois lettres de langue, comme « eng », et les titres de chapitres accentués d'un MP3 sont lus correctement.</p>
 <h2>Version 2.81</h2>
 <p>Correction : l'extraction de CD échouait quand le chemin d'un fichier dépassait la limite de Windows (259 caractères, dossier compris), par exemple avec un dossier de sortie profond et des noms d'album ou de titre très longs. MediaAccess disait alors « Impossible d'écrire dans le dossier », sans dire pourquoi. Il vérifie maintenant les chemins avant de lire le disque, et vous laisse le choix : raccourcir les noms, ou changer le dossier ou les noms. Signalé par <strong>Romain</strong>.</p>
 <p>Quand un dossier ne peut pas être créé, MediaAccess en dit maintenant la cause quand Windows la donne : un nom trop long, ou une écriture refusée.</p>

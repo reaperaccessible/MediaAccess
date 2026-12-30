@@ -10,7 +10,7 @@ TMP = os.path.join(PROJ, "tmp", "fondu")
 AUDIO = os.path.join(TMP, "audio")
 STATE_BAK = os.path.join(TMP, "state_backup")
 EXE = {"new": os.path.join(PROJ, "MediaAccess.exe"),
-       "old": os.path.join(PROJ, "MediaAccess_278.exe")}
+       "old": os.path.join(PROJ, "MediaAccess_281.exe")}
 INI = os.path.join(PROJ, "MediaAccess.ini")
 LOG = None
 
@@ -71,8 +71,32 @@ def base_ini(recdir):
         ini_set("DSPEffects", k, 0)
 
 
+def running_copies():
+    """Every running MediaAccess*.exe, by image path (v2.82: never hand test
+    files to another copy through the single-instance lock)."""
+    psapi = ctypes.WinDLL("psapi")
+    arr = (W.DWORD * 4096)()
+    got = W.DWORD()
+    psapi.EnumProcesses(arr, ctypes.sizeof(arr), ctypes.byref(got))
+    out = []
+    for pid in arr[:got.value // 4]:
+        h = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            continue
+        buf = ctypes.create_unicode_buffer(1024)
+        n = W.DWORD(1024)
+        if k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n)):
+            if os.path.basename(buf.value).lower().startswith("mediaaccess"):
+                out.append((pid, buf.value))
+        k32.CloseHandle(h)
+    return out
+
+
 class App:
     def __init__(self, which, files):
+        others = running_copies()
+        if others:
+            raise RuntimeError("another MediaAccess is running, test refused: %s" % others)
         self.p = subprocess.Popen([EXE[which]] + files, cwd=PROJ)
         self.hwnd = None
         t0 = time.time()

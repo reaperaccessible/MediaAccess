@@ -110,7 +110,7 @@ static bool NameMatches(const std::wstring& a, const std::wstring& b) {
 // only encodes the data-flow role (render vs capture). Comparing on this tail
 // lets us correlate a render endpoint to its loopback twin even if BASS and
 // BASSWASAPI report the role prefix (or letter case) differently.
-static std::string EndpointGuidTailLower(const char* id) {
+std::string EndpointGuidTailLower(const char* id) {   // v2.82 — public (MPV output)
     if (!id) return "";
     std::string s(id);
     size_t pos = s.find_last_of('{');
@@ -122,7 +122,7 @@ static std::string EndpointGuidTailLower(const char* id) {
 // v2.12 — exact/case-insensitive endpoint-id match (the documented twin). Used
 // as tiers 1+2; tier 3 (GUID-tail) is handled separately in the caller with an
 // ambiguity guard so it can never pick the wrong device. Reported by Sèb.
-static bool EndpointIdExactOrCase(const char* a, const char* b) {
+bool EndpointIdExactOrCase(const char* a, const char* b) {   // v2.82 — public (MPV output)
     if (!a || !b || !a[0] || !b[0]) return false;
     if (strcmp(a, b) == 0)   return true;  // tier 1: exact
     if (_stricmp(a, b) == 0)  return true; // tier 2: case-insensitive

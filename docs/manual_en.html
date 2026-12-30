@@ -1198,7 +1198,7 @@
 
 <section id="slots" aria-labelledby="slots-h">
 <h2 id="slots-h">21. Audio slots</h2>
-<p><strong>Audio slots</strong> let you bookmark up to ten favorite output devices and switch between them with a single keystroke, without opening Options. Ideal for instant switching between your headphones, your speakers, your capture card, your USB interface, or a virtual loopback device.</p>
+<p><strong>Audio slots</strong> let you bookmark up to ten favorite output devices and switch between them with a single keystroke, without opening Options. The sound of videos follows the chosen slot, just like audio. Ideal for instant switching between your headphones, your speakers, your capture card, your USB interface, or a virtual loopback device.</p>
 <p>Each slot remembers a device <strong>by name</strong>, not by BASS index. You can unplug and replug your USB devices in a different order: the bindings remain valid as long as the name is recognized.</p>
 
 <h3>Configuring the slots</h3>
@@ -1209,7 +1209,7 @@
 <h3>Automatic device switching</h3>
 <p>MediaAccess follows the audio output device automatically. If the device it is playing on disappears (for example you unplug your headphones), or you change the Windows default output device during playback, the sound moves to the right device on its own instead of freezing — your position and play/pause state are kept, and MediaAccess briefly announces "Audio device changed".</p>
 <p>If you had selected a specific device and it disappears, MediaAccess temporarily falls back to the default device and returns to your chosen one as soon as it comes back. If no device is available at all, playback pauses with an announcement and you can pick a device manually.</p>
-<p>This is controlled by the <strong>Automatically follow the default audio device</strong> checkbox in <strong>Options → Sound card</strong> (on by default). Uncheck it to keep the previous behaviour. Video playback (MPV) follows the default device on its own, and the switch is deferred while a recording is in progress.</p>
+<p>This is controlled by the <strong>Automatically follow the default audio device</strong> checkbox in <strong>Options → Sound card</strong> (on by default). Uncheck it to keep the previous behaviour. Videos follow the same device as audio, and the switch is deferred while a recording is in progress.</p>
 
 <h3>Assigning a shortcut to each slot</h3>
 <p>Then open the Actions window (<kbd>F4</kbd> or <strong>Tools → Actions</strong>) and switch to the <strong>Global</strong> category. There you will find:</p>
@@ -1241,7 +1241,7 @@
 
 <h3>Playback tab</h3>
 <ul>
-  <li><strong>Output device</strong>: BASS output device</li>
+  <li><strong>Output device</strong>: the device the sound plays on, for audio and videos alike</li>
   <li><strong>Allow volume above 100%</strong> (up to 400%)</li>
   <li><strong>Remember playback state on exit</strong></li>
   <li><strong>Remember position if longer than</strong>: Off / 5 / 10 / 20 / 30 / 45 / 60 minutes</li>

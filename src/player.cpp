@@ -17,6 +17,7 @@
 #include "mediaaccess/disc_drives.h"  // v2.78 — audio CD tracks (.cda)
 #include "mediaaccess/basscd_loader.h" // crossfade phase 4 — CD track joins
 #include "mediaaccess/loudness.h"      // crossfade phase 5 — volume analysis
+#include "mediaaccess/id3v2.h"         // v2.82 — bounds-checked ID3v2.2/2.3/2.4 reader
 
 // Forward declaration so LoadURL (earlier in the file) can call it.
 static void TeardownMpvBeforeLoad();
@@ -193,52 +194,35 @@ static void CALLBACK OnSongDecodeEnd(HSYNC, DWORD channel, DWORD, void* user) {
 // =============================================================================
 static std::string GetMetadataTagForGain(HSTREAM s, const char* key);
 
-// TXXX frame of an ID3v2 tag, by description (REPLAYGAIN_TRACK_GAIN...).
-static std::string ID3v2Txxx(const unsigned char* tag, const char* desc) {
-    if (!tag || tag[0] != 'I' || tag[1] != 'D' || tag[2] != '3') return "";
-    const unsigned char version = tag[3];
-    size_t size = ((tag[6] & 0x7F) << 21) | ((tag[7] & 0x7F) << 14) | ((tag[8] & 0x7F) << 7) | (tag[9] & 0x7F);
-    const unsigned char* p = tag + 10;
-    const unsigned char* end = tag + 10 + size;
-    if (tag[5] & 0x40) p += 4 + ((p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]);
-    while (p + 10 < end && p[0]) {
-        size_t fs = version >= 4
-            ? (((p[4] & 0x7F) << 21) | ((p[5] & 0x7F) << 14) | ((p[6] & 0x7F) << 7) | (p[7] & 0x7F))
-            : ((size_t)(p[4] << 24) | (p[5] << 16) | (p[6] << 8) | p[7]);
-        const unsigned char* d = p + 10;
-        if (fs == 0 || d + fs > end) break;
-        if (memcmp(p, "TXXX", 4) == 0 && fs > 2) {
-            // encoding, description, value. UTF-16 is read by its low bytes
-            // (the names and values are plain ASCII).
-            unsigned char enc = d[0];
-            std::string text;
-            for (size_t i = 1; i < fs; ++i) {
-                if (enc == 1 || enc == 2) {
-                    if (i + 1 >= fs) break;
-                    unsigned c = d[i] | (d[i + 1] << 8);
-                    if (enc == 2) c = (d[i] << 8) | d[i + 1];
-                    ++i;
-                    if (c == 0xFEFF || c == 0xFFFE) continue;
-                    text.push_back(c ? static_cast<char>(c & 0x7F) : '\0');
-                } else {
-                    text.push_back(static_cast<char>(d[i]));
-                }
-            }
-            size_t z = text.find('\0');
-            if (z != std::string::npos && _stricmp(text.substr(0, z).c_str(), desc) == 0) {
-                std::string v = text.substr(z + 1);
-                v.erase(std::find(v.begin(), v.end(), '\0'), v.end());
-                return v;
-            }
-        }
-        p = d + fs;
+// v2.82 (Jack) — the ID3v2 block of a stream and the bytes really there.
+// BASS_TAG_ID3V2_BINARY gives the length; the plain BASS_TAG_ID3V2 pointer is
+// only a fallback, trusted for the size its own header announces. The id3
+// reader never reads past `n`, so a 2.2 tag or a broken size cannot crash.
+static bool GetId3Block(HSTREAM s, const uint8_t** p, size_t* n) {
+    *p = nullptr;
+    *n = 0;
+    if (!s) return false;
+    const TAG_BINARY* b = (const TAG_BINARY*)BASS_ChannelGetTags(s, BASS_TAG_ID3V2_BINARY);
+    if (b && b->data && b->length >= 10) {
+        *p = (const uint8_t*)b->data;
+        *n = b->length;
+        return true;
     }
-    return "";
+    const uint8_t* t = (const uint8_t*)BASS_ChannelGetTags(s, BASS_TAG_ID3V2);
+    if (!t) return false;
+    *n = mediaaccess::id3::DeclaredLength(t, 10);
+    if (*n == 0) return false;
+    *p = t;
+    return true;
 }
 
 static std::string GainTag(HSTREAM s, const char* key) {
     std::string v = GetMetadataTagForGain(s, key);
-    if (v.empty()) v = ID3v2Txxx((const unsigned char*)BASS_ChannelGetTags(s, BASS_TAG_ID3V2), key);
+    if (v.empty()) {
+        const uint8_t* tag;
+        size_t n;
+        if (GetId3Block(s, &tag, &n)) v = mediaaccess::id3::UserText(tag, n, key);
+    }
     return v;
 }
 
@@ -1092,165 +1076,24 @@ static void ParseVorbisCommentChapters(HSTREAM stream) {
     }
 }
 
-// Parse ID3v2 CHAP frames (used by MP3) into g_chapters.
-//
-// CHAP frame layout (per ID3v2 chapter spec):
-//   Element ID (null-terminated string)
-//   Start time     (4 bytes, big-endian, milliseconds)
-//   End time       (4 bytes)
-//   Start offset   (4 bytes)
-//   End offset     (4 bytes)
-//   Optional sub-frames (typically TIT2 for the chapter title)
-//
-// Tag size is decoded from the ID3v2 syncsafe integer header. Version 2.3
-// uses regular big-endian frame sizes, 2.4 uses syncsafe frame sizes —
-// we branch on `version` for both. Extended header (flag 0x40) is skipped.
-// Sub-frames are walked looking for TIT2; everything else is ignored.
+// Parse ID3v2 CHAP frames (used by MP3) into g_chapters. v2.82 (Jack): the
+// frames are read by mediaaccess::id3 (id3v2.cpp), which knows the 2.2/2.3/2.4
+// layouts and never reads past the tag; a CHAP gives its start time and the
+// title of its TIT2 sub-frame.
 static void ParseID3v2Chapters(HSTREAM stream) {
-    const unsigned char* id3v2 = (const unsigned char*)BASS_ChannelGetTags(stream, BASS_TAG_ID3V2);
-    if (!id3v2) return;
-
-    // Check ID3v2 header
-    if (memcmp(id3v2, "ID3", 3) != 0) return;
-
-    unsigned char version = id3v2[3];
-    unsigned char flags = id3v2[5];
-
-    // Calculate tag size (syncsafe integer)
-    size_t tagSize = ((id3v2[6] & 0x7F) << 21) |
-                     ((id3v2[7] & 0x7F) << 14) |
-                     ((id3v2[8] & 0x7F) << 7) |
-                     (id3v2[9] & 0x7F);
-
-    size_t pos = 10;  // Header size
-
-    // Skip extended header if present
-    if (flags & 0x40) {
-        size_t extSize = (version >= 4) ?
-            (((id3v2[pos] & 0x7F) << 21) | ((id3v2[pos+1] & 0x7F) << 14) |
-             ((id3v2[pos+2] & 0x7F) << 7) | (id3v2[pos+3] & 0x7F)) :
-            ((id3v2[pos] << 24) | (id3v2[pos+1] << 16) |
-             (id3v2[pos+2] << 8) | id3v2[pos+3]);
-        pos += (version >= 4) ? extSize : (extSize + 4);
-    }
-
-    // Parse frames
-    while (pos + 10 < tagSize + 10) {
-        const unsigned char* frame = id3v2 + pos;
-
-        // Check for padding (all zeros)
-        if (frame[0] == 0) break;
-
-        // Get frame ID
-        char frameId[5] = {0};
-        memcpy(frameId, frame, 4);
-
-        // Get frame size
-        size_t frameSize;
-        if (version >= 4) {
-            // v2.4 uses syncsafe integers
-            frameSize = ((frame[4] & 0x7F) << 21) |
-                        ((frame[5] & 0x7F) << 14) |
-                        ((frame[6] & 0x7F) << 7) |
-                        (frame[7] & 0x7F);
-        } else {
-            // v2.3 uses normal integers
-            frameSize = (frame[4] << 24) | (frame[5] << 16) |
-                        (frame[6] << 8) | frame[7];
+    const uint8_t* tag;
+    size_t n;
+    if (!GetId3Block(stream, &tag, &n)) return;
+    for (const auto& c : mediaaccess::id3::Chapters(tag, n)) {
+        Chapter ch;
+        ch.position = c.startMs / 1000.0;
+        ch.name = Utf8ToWide(c.title);
+        if (ch.name.empty()) {
+            wchar_t buf[32];
+            swprintf(buf, 32, L"Chapter %d", (int)g_chapters.size() + 1);
+            ch.name = buf;
         }
-
-        if (frameSize == 0 || pos + 10 + frameSize > tagSize + 10) break;
-
-        // Check if this is a CHAP frame
-        if (strcmp(frameId, "CHAP") == 0) {
-            const unsigned char* data = frame + 10;
-            size_t dataLen = frameSize;
-
-            // Find end of element ID (null-terminated)
-            size_t elemIdLen = 0;
-            while (elemIdLen < dataLen && data[elemIdLen] != 0) elemIdLen++;
-
-            if (elemIdLen + 17 <= dataLen) {  // Element ID + null + 16 bytes for times/offsets
-                // Start time in milliseconds (big-endian)
-                uint32_t startMs = (data[elemIdLen + 1] << 24) |
-                                   (data[elemIdLen + 2] << 16) |
-                                   (data[elemIdLen + 3] << 8) |
-                                   data[elemIdLen + 4];
-
-                Chapter ch;
-                ch.position = startMs / 1000.0;
-
-                // Look for TIT2 sub-frame for chapter title
-                size_t subPos = elemIdLen + 17;  // After times/offsets
-                while (subPos + 10 < dataLen) {
-                    char subFrameId[5] = {0};
-                    memcpy(subFrameId, data + subPos, 4);
-
-                    size_t subFrameSize;
-                    if (version >= 4) {
-                        subFrameSize = ((data[subPos + 4] & 0x7F) << 21) |
-                                       ((data[subPos + 5] & 0x7F) << 14) |
-                                       ((data[subPos + 6] & 0x7F) << 7) |
-                                       (data[subPos + 7] & 0x7F);
-                    } else {
-                        subFrameSize = (data[subPos + 4] << 24) |
-                                       (data[subPos + 5] << 16) |
-                                       (data[subPos + 6] << 8) |
-                                       data[subPos + 7];
-                    }
-
-                    if (subFrameSize == 0 || subPos + 10 + subFrameSize > dataLen) break;
-
-                    if (strcmp(subFrameId, "TIT2") == 0 && subFrameSize > 1) {
-                        // TIT2 frame: first byte is encoding, rest is text
-                        unsigned char encoding = data[subPos + 10];
-                        const unsigned char* textStart = data + subPos + 11;
-                        size_t textLen = subFrameSize - 1;
-
-                        if (encoding == 0 || encoding == 3) {
-                            // ISO-8859-1 or UTF-8
-                            std::string text((const char*)textStart, textLen);
-                            // Remove trailing nulls
-                            while (!text.empty() && text.back() == 0) text.pop_back();
-                            ch.name = Utf8ToWide(text);
-                        } else if (encoding == 1 || encoding == 2) {
-                            // UTF-16 with or without BOM
-                            if (textLen >= 2) {
-                                bool bigEndian = (encoding == 2) ||
-                                                 (textStart[0] == 0xFE && textStart[1] == 0xFF);
-                                const unsigned char* start = textStart;
-                                if (textStart[0] == 0xFF || textStart[0] == 0xFE) {
-                                    start += 2;
-                                    textLen -= 2;
-                                }
-                                std::wstring wtext;
-                                for (size_t i = 0; i + 1 < textLen; i += 2) {
-                                    wchar_t wc = bigEndian ?
-                                        ((start[i] << 8) | start[i + 1]) :
-                                        (start[i] | (start[i + 1] << 8));
-                                    if (wc == 0) break;
-                                    wtext += wc;
-                                }
-                                ch.name = wtext;
-                            }
-                        }
-                        break;
-                    }
-                    subPos += 10 + subFrameSize;
-                }
-
-                // Generate default name if none found
-                if (ch.name.empty()) {
-                    wchar_t buf[32];
-                    swprintf(buf, 32, L"Chapter %d", (int)g_chapters.size() + 1);
-                    ch.name = buf;
-                }
-
-                g_chapters.push_back(ch);
-            }
-        }
-
-        pos += 10 + frameSize;
+        g_chapters.push_back(ch);
     }
 
     // Sort chapters by position
@@ -4137,7 +3980,41 @@ void PrevTrack() {
 // BASS_Init on new device → reload the same file → restore position and
 // the previous play/pause state. Falls back to the default device if the
 // requested one fails.
+static bool ReinitBassImpl(int device);
+
+// v2.82 (Jack) — every change of output, success or fallback, is passed on
+// to mpv so videos follow it too (menu, audio slots, Options, auto-follow).
 bool ReinitBass(int device) {
+    const bool ok = ReinitBassImpl(device);
+    MPVApplyAudioDevice();
+    return ok;
+}
+
+// v2.82 (Jack) — the output videos must use: the Windows endpoint id of the
+// output chosen in MediaAccess, and its name; both empty means "auto" (the
+// Windows default). A saved name is looked up again (indexes move when a
+// device is unplugged): gone means "auto". Without a saved name, the device
+// BASS really opened. Index -1, 0 (no sound: the video is still heard on the
+// default) and 1 (BASS's "Default" pseudo-device, empty driver) mean "auto".
+void MpvOutputTarget(std::string* endpointId, std::wstring* name) {
+    endpointId->clear();
+    name->clear();
+    int idx;
+    if (!g_selectedDeviceName.empty() && g_selectedDeviceName != L"Default") {
+        idx = FindDeviceByName(g_selectedDeviceName);
+        if (idx < 0) return;                    // chosen output gone: auto
+    } else {
+        DWORD d = BASS_GetDevice();
+        idx = (d == (DWORD)-1) ? -1 : (int)d;
+    }
+    if (idx <= 1) return;
+    BASS_DEVICEINFO info;
+    if (!BASS_GetDeviceInfo(idx, &info) || !info.driver || !info.driver[0]) return;
+    *endpointId = info.driver;
+    *name = GetDeviceName(idx);
+}
+
+static bool ReinitBassImpl(int device) {
     // Crossfade phase 1 — the chain is rebuilt, so a recording of MediaAccess's
     // output (encoder on g_fxStream) ends here: finalize it properly instead of
     // letting it die with the stream while g_isRecording stays true. Silent:
@@ -4270,6 +4147,7 @@ static bool RerouteAudio(int targetIndex, bool transient) {
     if (transient) {
         g_selectedDeviceName = savedName;
         g_selectedDevice = FindDeviceByName(savedName);
+        MPVApplyAudioDevice();   // v2.82 — mpv sees the restored choice
     }
     return ok;
 }
@@ -4285,10 +4163,15 @@ void HandleAudioDeviceChange() {
     } guard;
     g_deviceRerouteInProgress = true;
 
-    // Pure-video MPV session: MPV manages its own audio output and auto-follows
-    // the default device, so there is nothing for BASS to reroute. (Above the
-    // tail resolve below so a pure-video session never queries Core Audio.)
-    if (!g_fxStream && g_activeEngine == PlaybackEngine::MPV) return;
+    // Pure-video MPV session: nothing for BASS to reroute. v2.82 — mpv follows
+    // the Windows default by itself only when it is on "auto"; for a named
+    // output the target is resolved again (output back: mpv returns to it;
+    // gone: "auto"). (Above the tail resolve below so a pure-video session
+    // never queries Core Audio.)
+    if (!g_fxStream && g_activeEngine == PlaybackEngine::MPV) {
+        MPVApplyAudioDevice();
+        return;
+    }
 
     // v2.33 — resolve the CURRENT default render endpoint identity ONCE (UI
     // thread). Empty "" means no resolvable device.
@@ -4393,156 +4276,6 @@ static std::string GetTagFromList(const char* tags, const char* key) {
         }
         p += strlen(p) + 1;  // Move to next string
     }
-    return "";
-}
-
-// Helper: Parse ID3v2 text frame (handles encoding byte)
-static std::string ParseID3v2TextFrame(const unsigned char* data, size_t size) {
-    if (!data || size < 1) return "";
-
-    unsigned char encoding = data[0];
-    const unsigned char* text = data + 1;
-    size_t textLen = size - 1;
-
-    if (textLen == 0) return "";
-
-    if (encoding == 0) {
-        // ISO-8859-1 (Latin-1) - convert to UTF-8
-        // Remove trailing nulls (single-byte encoding)
-        while (textLen > 0 && text[textLen - 1] == 0) textLen--;
-        if (textLen == 0) return "";
-
-        std::wstring wstr;
-        for (size_t i = 0; i < textLen; i++) {
-            wstr += static_cast<wchar_t>(text[i]);
-        }
-        int utf8Len = WideCharToMultiByte(CP_UTF8, 0, wstr.c_str(), -1, nullptr, 0, nullptr, nullptr);
-        if (utf8Len > 0) {
-            std::string result(utf8Len - 1, '\0');
-            WideCharToMultiByte(CP_UTF8, 0, wstr.c_str(), -1, &result[0], utf8Len, nullptr, nullptr);
-            return result;
-        }
-        return std::string((const char*)text, textLen);
-    } else if (encoding == 1) {
-        // UTF-16 with BOM
-        if (textLen < 2) return "";
-        bool bigEndian = (text[0] == 0xFE && text[1] == 0xFF);
-        const unsigned char* textStart = text + 2;
-        size_t byteCount = textLen - 2;
-
-        // Remove trailing null WORDS (2 bytes at a time for UTF-16)
-        while (byteCount >= 2 && textStart[byteCount - 1] == 0 && textStart[byteCount - 2] == 0) {
-            byteCount -= 2;
-        }
-
-        size_t charCount = byteCount / 2;
-
-        // Build wstring, handling endianness
-        std::wstring wstr;
-        for (size_t i = 0; i < charCount; i++) {
-            wchar_t ch;
-            if (bigEndian) {
-                ch = (textStart[i * 2] << 8) | textStart[i * 2 + 1];
-            } else {
-                ch = textStart[i * 2] | (textStart[i * 2 + 1] << 8);
-            }
-            if (ch == 0) break;  // Stop at null terminator
-            wstr += ch;
-        }
-
-        // Convert to UTF-8
-        int utf8Len = WideCharToMultiByte(CP_UTF8, 0, wstr.c_str(), -1, nullptr, 0, nullptr, nullptr);
-        if (utf8Len > 0) {
-            std::string result(utf8Len - 1, '\0');
-            WideCharToMultiByte(CP_UTF8, 0, wstr.c_str(), -1, &result[0], utf8Len, nullptr, nullptr);
-            return result;
-        }
-        return "";
-    } else if (encoding == 2) {
-        // UTF-16BE without BOM
-        // Remove trailing null WORDS (2 bytes at a time)
-        while (textLen >= 2 && text[textLen - 1] == 0 && text[textLen - 2] == 0) {
-            textLen -= 2;
-        }
-
-        size_t charCount = textLen / 2;
-        std::wstring wstr;
-        for (size_t i = 0; i < charCount; i++) {
-            wchar_t ch = (text[i * 2] << 8) | text[i * 2 + 1];
-            if (ch == 0) break;
-            wstr += ch;
-        }
-        int utf8Len = WideCharToMultiByte(CP_UTF8, 0, wstr.c_str(), -1, nullptr, 0, nullptr, nullptr);
-        if (utf8Len > 0) {
-            std::string result(utf8Len - 1, '\0');
-            WideCharToMultiByte(CP_UTF8, 0, wstr.c_str(), -1, &result[0], utf8Len, nullptr, nullptr);
-            return result;
-        }
-        return "";
-    } else if (encoding == 3) {
-        // UTF-8 - remove trailing nulls (single-byte null terminator)
-        while (textLen > 0 && text[textLen - 1] == 0) textLen--;
-        if (textLen == 0) return "";
-        return std::string((const char*)text, textLen);
-    }
-    return "";
-}
-
-// Helper: Get ID3v2 frame by ID (e.g., "TIT2", "TPE1", "TALB")
-static std::string GetID3v2Frame(const unsigned char* tag, const char* frameId) {
-    if (!tag || !frameId) return "";
-
-    // Check ID3v2 header
-    if (tag[0] != 'I' || tag[1] != 'D' || tag[2] != '3') return "";
-
-    unsigned char version = tag[3];
-    // unsigned char revision = tag[4];
-    unsigned char flags = tag[5];
-
-    // Tag size (syncsafe integer)
-    size_t tagSize = ((tag[6] & 0x7F) << 21) | ((tag[7] & 0x7F) << 14) |
-                     ((tag[8] & 0x7F) << 7) | (tag[9] & 0x7F);
-
-    const unsigned char* pos = tag + 10;
-    const unsigned char* end = tag + 10 + tagSize;
-
-    // Skip extended header if present
-    if (flags & 0x40) {
-        size_t extSize = (pos[0] << 24) | (pos[1] << 16) | (pos[2] << 8) | pos[3];
-        pos += 4 + extSize;
-    }
-
-    // Parse frames
-    while (pos < end - 10) {
-        // Frame header
-        char id[5] = {(char)pos[0], (char)pos[1], (char)pos[2], (char)pos[3], 0};
-
-        // End of frames (padding)
-        if (id[0] == 0) break;
-
-        size_t frameSize;
-        if (version >= 4) {
-            // ID3v2.4: syncsafe integer
-            frameSize = ((pos[4] & 0x7F) << 21) | ((pos[5] & 0x7F) << 14) |
-                        ((pos[6] & 0x7F) << 7) | (pos[7] & 0x7F);
-        } else {
-            // ID3v2.3: regular integer
-            frameSize = (pos[4] << 24) | (pos[5] << 16) | (pos[6] << 8) | pos[7];
-        }
-
-        // unsigned short frameFlags = (pos[8] << 8) | pos[9];
-        pos += 10;
-
-        if (frameSize == 0 || pos + frameSize > end) break;
-
-        // Check if this is the frame we want
-        if (strcmp(id, frameId) == 0) {
-            return ParseID3v2TextFrame(pos, frameSize);
-        }
-
-        pos += frameSize;
-    }
-
     return "";
 }
 
@@ -4761,11 +4494,15 @@ static std::string GetMetadataTag(HSTREAM stream, const char* tagName) {
     }
 
     // Try ID3v2 tags (common for MP3 files)
-    const unsigned char* id3v2 = (const unsigned char*)BASS_ChannelGetTags(stream, BASS_TAG_ID3V2);
-    if (id3v2) {
+    // v2.82 — through the bounds-checked reader (2.2 tags included).
+    const uint8_t* id3v2;
+    size_t id3Len;
+    if (GetId3Block(stream, &id3v2, &id3Len)) {
         const char* frameId = GetID3v2FrameId(tagName);
         if (frameId) {
-            result = GetID3v2Frame(id3v2, frameId);
+            result = (strcmp(frameId, "COMM") == 0)
+                ? mediaaccess::id3::Comment(id3v2, id3Len)
+                : mediaaccess::id3::Text(id3v2, id3Len, frameId);
             if (!result.empty()) return result;
         }
     }

@@ -8,6 +8,10 @@
 </head>
 <body>
 <h1>MediaAccess - Changelog</h1>
+<h2>Version 2.82</h2>
+<p>Fix: MediaAccess could close suddenly when opening some MP3 files, depending on the program that wrote their tags (title, artist, cover). This happened with tags in the old ID3v2.2 format that hold a cover, and with some damaged tags. These files now open, and their tags are read. Thanks to <strong>Jack</strong>.</p>
+<p>Fix: videos always played on the Windows default audio device. They now play on the device chosen in MediaAccess (Options, the device menu or the audio slots), and follow its changes, even during playback. Thanks to <strong>Jack</strong>.</p>
+<p>An MP3 comment (tag keys) no longer starts with three language letters such as "eng", and accented chapter titles in an MP3 are read correctly.</p>
 <h2>Version 2.81</h2>
 <p>Fix: the CD extraction failed when a file's path went past the Windows limit (259 characters, folder included), for example with a deep output folder and very long album or track names. MediaAccess then said "Cannot write to the folder", without saying why. It now checks the paths before reading the disc, and lets you choose: shorten the names, or change the folder or the names. Reported by <strong>Romain</strong>.</p>
 <p>When a folder cannot be created, MediaAccess now says why when Windows gives the cause: a name too long, or writing refused.</p>

@@ -17,6 +17,18 @@ bool InitMPV(HWND parentHwnd);
 void FreeMPV();
 bool IsMPVInitialized();
 
+// v2.82 (Jack) — videos play on the output chosen in MediaAccess, not on the
+// Windows default. MPVApplyAudioDevice resolves that output and gives it to
+// mpv ("auto" = the Windows default); UI thread only, no-op without mpv.
+// Called after mpv_initialize, before every loadfile, and after every change
+// of output. MpvOutputTarget (player.cpp) says which output: the Windows
+// endpoint id and the device name, both empty for "auto".
+void MPVApplyAudioDevice();
+void MpvOutputTarget(std::string* endpointId, std::wstring* name);
+// mpv could not open the chosen output (its own log said so): fall back to
+// "auto" for this file. UI thread (posted as WM_MPV_AUDIO_FAIL).
+void MPVAudioDeviceFallback();
+
 // ===== Detection =====
 bool IsVideoFile(const std::wstring& path);
 

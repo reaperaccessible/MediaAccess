@@ -1298,6 +1298,11 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             return 0;
         }
 
+        case WM_MPV_AUDIO_FAIL:
+            // v2.82 — mpv could not open the chosen output: "auto" for this file.
+            MPVAudioDeviceFallback();
+            return 0;
+
         case WM_SUBTITLE_AUTOSTART:
             // mpv finished loading a file (tracks known) — (re)start the Edge
             // subtitle reader for it if that method is enabled. The heavy work

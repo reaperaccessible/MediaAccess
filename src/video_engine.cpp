@@ -14,6 +14,7 @@
 #include "mediaaccess/translations.h"
 #include "mediaaccess/logger.h"
 #include "mediaaccess/ytdlp_updater.h"  // v2.72 — GetYtdlpPath
+#include "mediaaccess/wasapi_loopback.h" // v2.82 — endpoint-id comparison
 #include "mpv/client.h"
 #include "resource.h"
 
@@ -220,6 +221,9 @@ static std::atomic<bool>   g_mpvEofReached{false};
 // "next" command exactly once; it is cleared when new content loads (MPVLoadFile)
 // or when eof-reached goes false again (e.g. a seek back after end).
 static std::atomic<bool>   g_mpvEndPosted{false};
+static std::atomic<bool>   g_mpvAudioLogged{false};   // v2.82 — output logged for this file
+// v2.82 — last audio-device value given to mpv. UI thread only.
+static std::string         g_mpvAudioDevSent;
 
 /* Fullscreen */
 static RECT  g_savedWindowRect = {};
@@ -410,6 +414,11 @@ static DWORD WINAPI MPVEventThread(LPVOID /*param*/)
                      lm->prefix ? lm->prefix : "?",
                      lm->level  ? lm->level  : "?",
                      t.c_str());
+                // v2.82 — mpv could not open the chosen output. Only noticed
+                // here; the UI thread falls back to "auto" (no shared state
+                // is touched on this thread).
+                if (t.find("Could not open/initialize audio device") != std::string::npos && g_hwnd)
+                    PostMessageW(g_hwnd, WM_MPV_AUDIO_FAIL, 0, 0);
             }
             break;
         }
@@ -443,6 +452,20 @@ static DWORD WINAPI MPVEventThread(LPVOID /*param*/)
             // file if that method is enabled — the subtitle ff-index is valid
             // at this point. Posted so the work happens off the mpv thread.
             if (g_hwnd) PostMessageW(g_hwnd, WM_SUBTITLE_AUTOSTART, 0, 0);
+            break;
+        }
+
+        case MPV_EVENT_PLAYBACK_RESTART: {
+            // v2.82 — diagnostic, once per file: the output mpv really uses.
+            // Not at FILE_LOADED: mpv opens its audio output after that.
+            if (!g_mpvAudioLogged.exchange(true)) {
+                char* dev = fn_mpv_get_property_string(g_mpv, "audio-device");
+                char* ao  = fn_mpv_get_property_string(g_mpv, "current-ao");
+                LogF("AUDIO", "mpv playing: audio-device=%s current-ao=%s",
+                     dev ? dev : "(none)", (ao && *ao) ? ao : "(none)");
+                if (dev) fn_mpv_free(dev);
+                if (ao)  fn_mpv_free(ao);
+            }
             break;
         }
 
@@ -640,6 +663,11 @@ bool InitMPV(HWND parentHwnd)
     /* Start event-processing thread */
     g_mpvThreadRunning.store(true);
     g_mpvThread = CreateThread(nullptr, 0, MPVEventThread, nullptr, 0, nullptr);
+
+    /* v2.82 — the output chosen in MediaAccess. The device list only exists
+       after mpv_initialize; nothing is playing yet. */
+    g_mpvAudioDevSent.clear();
+    MPVApplyAudioDevice();
     return true;
 }
 
@@ -656,6 +684,7 @@ void FreeMPV()
 
     fn_mpv_terminate_destroy(g_mpv);
     g_mpv = nullptr;
+    g_mpvAudioDevSent.clear();   // v2.82 — a later InitMPV applies the output again
 
     /* Reset cached state */
     g_mpvPosition.store(0.0);
@@ -698,6 +727,80 @@ bool IsVideoFile(const std::wstring& path)
 }
 
 /* ================================================================
+ *  Audio output (v2.82, Jack)
+ * ================================================================ */
+
+// The mpv name for the target output: the audio-device-list entry whose name
+// holds the endpoint id, else the one whose description is the device name,
+// else "auto". `rule` says which matched, for the log.
+static std::string MPVPickAudioDevice(const std::string& endpointId, const std::wstring& name,
+                                      const char** rule)
+{
+    *rule = "auto";
+    if (endpointId.empty() && name.empty()) return "auto";
+    mpv_node list{};
+    if (fn_mpv_get_property(g_mpv, "audio-device-list", MPV_FORMAT_NODE, &list) < 0) return "auto";
+    std::string byId, byGuid, byName;
+    const std::string wantName = WideToUtf8(name);
+    const std::string wantTail = mediaaccess::EndpointGuidTailLower(endpointId.c_str());
+    int guidHits = 0;
+    if (list.format == MPV_FORMAT_NODE_ARRAY && list.u.list) {
+        for (int i = 0; i < list.u.list->num; ++i) {
+            const mpv_node& e = list.u.list->values[i];
+            if (e.format != MPV_FORMAT_NODE_MAP || !e.u.list) continue;
+            const char* n = nullptr;
+            const char* d = nullptr;
+            for (int k = 0; k < e.u.list->num; ++k) {
+                const mpv_node& v = e.u.list->values[k];
+                if (v.format != MPV_FORMAT_STRING) continue;
+                if (strcmp(e.u.list->keys[k], "name") == 0) n = v.u.string;
+                else if (strcmp(e.u.list->keys[k], "description") == 0) d = v.u.string;
+            }
+            if (!n || strcmp(n, "auto") == 0) continue;
+            const char* id = strchr(n, '/');
+            id = id ? id + 1 : n;   // "wasapi/{0.0.0.00000000}.{guid}"
+            if (!endpointId.empty()) {
+                if (byId.empty() && mediaaccess::EndpointIdExactOrCase(id, endpointId.c_str())) byId = n;
+                if (!wantTail.empty() && mediaaccess::EndpointGuidTailLower(id) == wantTail) {
+                    ++guidHits;
+                    if (byGuid.empty()) byGuid = n;
+                }
+            }
+            if (byName.empty() && d && !wantName.empty() && wantName == d) byName = n;
+        }
+    }
+    fn_mpv_free_node_contents(&list);
+    if (!byId.empty())                     { *rule = "endpoint id"; return byId; }
+    if (!byGuid.empty() && guidHits == 1)  { *rule = "endpoint guid"; return byGuid; }
+    if (!byName.empty())                   { *rule = "device name"; return byName; }
+    return "auto";
+}
+
+void MPVApplyAudioDevice()
+{
+    if (!g_mpv || !fn_mpv_set_property_string) return;
+    std::string endpointId;
+    std::wstring name;
+    MpvOutputTarget(&endpointId, &name);
+    const char* rule = "auto";
+    const std::string dev = MPVPickAudioDevice(endpointId, name, &rule);
+    if (dev == g_mpvAudioDevSent) return;
+    int rc = fn_mpv_set_property_string(g_mpv, "audio-device", dev.c_str());
+    LogF("AUDIO", "mpv audio-device=%s (%s; endpoint=%s) rc=%d", dev.c_str(), rule,
+         endpointId.empty() ? "-" : endpointId.c_str(), rc);
+    if (rc >= 0) g_mpvAudioDevSent = dev;
+}
+
+void MPVAudioDeviceFallback()
+{
+    if (!g_mpv || g_mpvAudioDevSent == "auto") return;
+    int rc = fn_mpv_set_property_string(g_mpv, "audio-device", "auto");
+    LogF("AUDIO", "mpv could not open %s: back to auto for this file (rc=%d)",
+         g_mpvAudioDevSent.c_str(), rc);
+    g_mpvAudioDevSent = "auto";
+}
+
+/* ================================================================
  *  Playback
  * ================================================================ */
 
@@ -719,6 +822,11 @@ static bool MPVLoadInternal(const wchar_t* path, const char* fileOptions)
     // media would silently load and stay paused. Always start fresh.
     int flag = 0;
     fn_mpv_set_property(g_mpv, "pause", MPV_FORMAT_FLAG, &flag);
+    // v2.82 — check the output on every file: after a fallback to "auto" the
+    // chosen output is tried again, and a device that came back is used.
+    g_mpvAudioDevSent.clear();
+    g_mpvAudioLogged.store(false);
+    MPVApplyAudioDevice();
     int rc = fn_mpv_command(g_mpv, cmd);
     if (rc < 0 && cmd == cmdOpts) {
         LogF("MPV", "loadfile with options '%s' failed (%d)", fileOptions, rc);
