@@ -451,8 +451,13 @@ static void PlayShownTrack(int index) {
         g_shownList.clear();
         // The window now shows the playing list; it is no longer tied to a file.
         g_shownSourcePath.clear();
+        // v2.83 — the list was replaced: a precise track plays first (in
+        // shuffle, a new cycle starting with it).
+        if (index >= 0 && index < (int)g_playlist.size())
+            PlayTrack(StartIndexForNewList(index), true, mediaaccess::shuffle::Intent::NewList);
+        return;
     }
-    if (index >= 0 && index < (int)g_playlist.size()) PlayTrack(index);
+    if (index >= 0 && index < (int)g_playlist.size()) PlayTrack(index);   // a choice in the playing list
 }
 
 // Remove the selected tracks from the shown list. Shared by the Delete key and

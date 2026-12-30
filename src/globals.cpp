@@ -452,7 +452,7 @@ int g_recordSource = 0;        // 0 = MediaAccess output (legacy), 1 = Windows s
 int g_systemRecordDevice = -1; // -1 = auto, >=0 = forced BASSWASAPI loopback index
 
 // Speech settings
-bool g_speechTrackChange = false;                   // Announce track changes (default off)
+bool g_speechTrackChange = true;                    // Announce track changes (default on since 2.83)
 bool g_speechVolume = true;                         // Speak volume when adjusted (default on)
 bool g_speechEffect = true;                         // Speak effect value when adjusted (default on)
 bool g_speechYTHybrid = true;                       // Announce "Effects activated" when YouTube hybrid swap completes (default on)

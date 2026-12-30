@@ -407,6 +407,20 @@
 </tbody>
 </table>
 
+<h3>Piste précédente, piste suivante et lecture aléatoire</h3>
+<p><kbd>B</kbd> passe à la piste suivante et <kbd>Z</kbd> revient à la précédente. Après les 3 premières secondes d'un morceau, audio ou vidéo, <kbd>Z</kbd> le reprend d'abord au début ; un deuxième appui revient au morceau d'avant. Un direct sans durée, comme une radio, n'a pas de début où revenir : <kbd>Z</kbd> y change de morceau.</p>
+<p>Aux bords de la liste, rien ne se coupe. Sur la dernière piste, <kbd>B</kbd> dit « Dernier, » suivi du titre, et le morceau continue ; sur la première, <kbd>Z</kbd> reprend le morceau au début et dit « Premier, » suivi du titre. Les sauts d'une ou plusieurs pistes avec <kbd>←</kbd> et <kbd>→</kbd> (unités « pistes ») s'arrêtent aussi au bord, avec la même annonce. À la fin naturelle de la dernière piste, sans répétition, la lecture s'arrête.</p>
+<p><kbd>H</kbd> allume ou éteint la <strong>lecture aléatoire</strong> (« Aléatoire activé », « Aléatoire désactivé »). MediaAccess mélange alors la liste et la joue comme un tour : chaque morceau passe une fois, dans un ordre neuf à chaque tour et à chaque lancement. Le morceau en cours ouvre le tour ; quand on charge une liste entière ou un dossier, le premier morceau est tiré au hasard ; quand on ouvre un fichier précis, il joue d'abord, puis le reste est mélangé. Éteinte, la lecture aléatoire laisse la suite reprendre dans l'ordre de la liste, après le morceau en cours.</p>
+<ul>
+  <li><strong>Suivante</strong>, à la touche, à la fin d'un morceau ou par le fondu enchaîné, donne le morceau suivant du tour, toujours le même par l'un ou l'autre chemin.</li>
+  <li><strong>Précédente</strong> revient sur le morceau entendu juste avant, et ainsi de suite jusqu'au premier morceau du tour. <strong>Suivante</strong> redescend ensuite dans le même ordre, puis reprend les morceaux pas encore entendus.</li>
+  <li>Les <strong>sauts de pistes</strong> avancent ou reculent dans le tour, comme autant d'appuis sur Suivante ou Précédente, sans jouer les morceaux entre les deux.</li>
+  <li><strong>Choisir un morceau</strong> dans la liste, par un signet ou une piste de CUE, le joue tout de suite ; s'il n'était pas encore passé, il ne repassera pas dans ce tour. Précédente revient ensuite au morceau qu'on écoutait.</li>
+  <li><strong>À la fin du tour</strong> : avec « Répéter tout », un nouveau tour commence, jamais par le morceau qui vient de jouer ; sans répétition, la lecture s'arrête, et <kbd>B</kbd> sur le dernier morceau dit « Dernier, ». Après l'arrêt, Lecture ou <kbd>B</kbd> commencent un nouveau tour.</li>
+  <li>Un <strong>fichier illisible</strong> est mis de côté pour le tour. Un morceau ajouté à la liste prend une place au hasard parmi ceux qui restent à entendre ; un morceau retiré sort du tour.</li>
+  <li>Avec <strong>Mémoriser l'état de lecture à la fermeture</strong> (Outils → Options → onglet Lecture), le tour est gardé avec la liste : au lancement suivant, il continue sans répéter ce qui est déjà passé.</li>
+</ul>
+
 <h3>D'une chanson à l'autre : le fondu enchaîné</h3>
 <p>Dans une liste de lecture ou un dossier de fichiers audio, MediaAccess peut fondre la fin d'une chanson dans la suivante, comme à la radio : quelques secondes avant la fin, la suivante monte pendant que la première descend. <kbd>F</kbd> allume ou éteint le fondu enchaîné et annonce « Fondu enchaîné activé » ou « Fondu enchaîné désactivé ». La même commande est une case à cocher du menu <strong>Lecture</strong>, et du menu contextuel de la fenêtre principale (touche <kbd>Applications</kbd> ou <kbd>Maj</kbd>+<kbd>F10</kbd>), qui donne aussi la lecture aléatoire (<kbd>H</kbd>), le mode répétition (<kbd>E</kbd>) et les signets (<a href="#signets">section 10</a>). Le fondu enchaîné est éteint au premier lancement ; ses réglages sont dans l'onglet <strong>Fondu enchaîné</strong> des Options (<a href="#options">section 22</a>).</p>
 <ul>
@@ -1270,7 +1284,7 @@
 
 <h3>Onglet Voix</h3>
 <ul>
-  <li><strong>Annoncer les changements de piste</strong> (désactivé par défaut)</li>
+  <li><strong>Annoncer les changements de piste</strong> (activé par défaut) — MediaAccess dit le titre du nouveau morceau, en une annonce courte. Votre lecteur d'écran ne relit pas en plus le titre de la fenêtre. Décochée, MediaAccess ne dit rien lui-même : NVDA ou JAWS lit alors le titre entier de la fenêtre, par exemple « MediaAccess - (Local) - Artiste - Titre ».</li>
   <li><strong>Annoncer le volume lors des ajustements</strong> (activé par défaut)</li>
   <li><strong>Annoncer la valeur d'effet lors des ajustements</strong> (activé par défaut)</li>
   <li><strong>Annoncer l'activation des effets YouTube</strong> (activé par défaut) — quand une vidéo YouTube est lue en mode hybride, la lecture commence d'abord via libmpv (sans effets) puis bascule vers BASS dès que le téléchargement est terminé. Cette annonce vous indique le moment où les effets BASS (tempo, hauteur, EQ, etc.) deviennent disponibles. Décochez si vous trouvez l'annonce répétitive.</li>

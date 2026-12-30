@@ -527,7 +527,7 @@ void ShowOpenDialog() {
         }
         SaveSettings();
 
-        int startIndex = 0;
+        int startIndex = -1;   // v2.83: a whole list (files, playlist), first track at random in shuffle
         if (*p == 0) {
             // Single file selected
             // v2.34 — a .cue opens via the orchestrator (atomic chapter inject +
@@ -550,7 +550,7 @@ void ShowOpenDialog() {
                 // Explorer, which bypasses the folder-expansion path.
                 // Skip the expansion for non-audio targets and just load
                 // the single file.
-                startIndex = ExpandFileToFolder(dir, g_playlist);
+                startIndex = ExpandFileToFolder(dir, g_playlist);   // a precise file, it plays first
             } else {
                 g_playlist.push_back(dir);
             }
@@ -573,7 +573,7 @@ void ShowOpenDialog() {
 
         // Play selected file
         if (!g_playlist.empty()) {
-            PlayTrack(startIndex);
+            PlayTrack(StartIndexForNewList(startIndex), true, mediaaccess::shuffle::Intent::NewList);
         }
     }
 }
@@ -787,8 +787,9 @@ void ShowAddFolderDialog() {
                     g_playlist.push_back(file);
                 }
 
-                // Start playing from the beginning
-                PlayTrack(0);
+                // Start playing from the beginning (v2.83: a whole list; in
+                // shuffle, a new cycle and its first track at random)
+                PlayTrack(StartIndexForNewList(-1), true, mediaaccess::shuffle::Intent::NewList);
 
                 Speak(std::to_string(newFiles.size()) + " " + Ts("files loaded"));
             } else {
@@ -1178,7 +1179,7 @@ void ShowOpenURLDialog() {
             g_playlist.clear();
             g_playlist.push_back(g_urlResult);
             g_currentTrack = -1;
-            PlayTrack(0);
+            PlayTrack(StartIndexForNewList(-1), true, mediaaccess::shuffle::Intent::NewList);   // v2.83: one entry, the shuffle cycle starts anew
         }
     }
 }
@@ -1504,7 +1505,7 @@ static void PlayHistoryEntry(HWND dlg, int sel) {
     g_playlist.push_back(e.source);
     g_currentTrack = -1;
     EndDialog(dlg, IDOK);
-    PlayTrack(0);
+    PlayTrack(StartIndexForNewList(-1), true, mediaaccess::shuffle::Intent::NewList);   // v2.83: one entry, the shuffle cycle starts anew
 }
 
 static LRESULT CALLBACK HistoryListSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {

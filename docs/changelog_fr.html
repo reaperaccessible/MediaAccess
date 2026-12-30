@@ -8,6 +8,11 @@
 </head>
 <body>
 <h1>MediaAccess - Journal des modifications</h1>
+<h2>Version 2.83</h2>
+<p>La <strong>lecture aléatoire</strong> (touche <kbd>H</kbd>) est refaite. Les chansons ne viennent plus dans le même ordre à chaque lancement. Le premier morceau d'un dossier ou d'une liste est tiré au hasard. Chaque morceau passe une fois avant qu'un autre revienne. Piste précédente revient sur le morceau entendu juste avant, et Piste suivante redescend ensuite dans le même ordre. Sans répétition, la lecture s'arrête à la fin du tour ; avec « Répéter tout », un nouveau tour commence. Le tour est gardé d'un lancement à l'autre avec « Mémoriser l'état de lecture à la fermeture ». Merci à <strong>MamaPeach</strong> et à <strong>Jim</strong>.</p>
+<p>Aux bords de la liste, <kbd>B</kbd> sur la dernière piste dit « Dernier, » suivi du titre, et le morceau continue, au lieu d'arrêter la lecture sans rien dire. <kbd>Z</kbd> sur la première piste reprend le morceau au début et dit « Premier, » suivi du titre.</p>
+<p>Correction : <kbd>Z</kbd> au milieu d'une vidéo passait toujours à la vidéo d'avant. Après 3 secondes, il la reprend maintenant au début, comme pour l'audio.</p>
+<p>Correction : avec « Annoncer les changements de piste », NVDA disait deux fois le nouveau morceau : l'annonce de MediaAccess, puis le titre entier de la fenêtre. Il ne reste plus que l'annonce courte. L'option est maintenant cochée au départ d'une nouvelle installation. Si vous utilisiez déjà MediaAccess, elle garde votre réglage : pour l'allumer, cochez-la dans l'onglet Voix des Options.</p>
 <h2>Version 2.82</h2>
 <p>Correction : MediaAccess pouvait se fermer brusquement à l'ouverture de certains fichiers MP3, selon le logiciel qui avait écrit leurs étiquettes (titre, artiste, pochette). C'était le cas des étiquettes dans l'ancien format ID3v2.2 avec une pochette, et de certaines étiquettes abîmées. Ces fichiers s'ouvrent maintenant, et leurs étiquettes sont lues. Merci à <strong>Jack</strong>.</p>
 <p>Correction : les vidéos jouaient toujours sur le périphérique audio par défaut de Windows. Elles jouent maintenant sur le périphérique choisi dans MediaAccess (options, menu des périphériques ou slots audio), et suivent ses changements, même pendant la lecture. Merci à <strong>Jack</strong>.</p>

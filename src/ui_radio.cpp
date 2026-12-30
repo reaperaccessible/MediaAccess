@@ -1337,7 +1337,7 @@ static LRESULT CALLBACK RadioSearchListSubclassProc(HWND hwnd, UINT msg, WPARAM 
                     SetNowPlaying(SourceType::RadioFavorite, r.name, L"");
                     g_playlist.clear();
                     g_playlist.push_back(streamUrl);
-                    PlayTrack(0);
+                    PlayTrack(StartIndexForNewList(-1), true, mediaaccess::shuffle::Intent::NewList);   // v2.83: one entry, the shuffle cycle starts anew
                 } else if (!hadOptions) {
                     Speak(Ts("Could not get stream URL"));
                 }
@@ -1419,7 +1419,7 @@ static LRESULT CALLBACK RadioListSubclassProc(HWND hwnd, UINT msg, WPARAM wParam
                               g_radioStations[sel].name, L"");
                 g_playlist.clear();
                 g_playlist.push_back(g_radioStations[sel].url);
-                PlayTrack(0);
+                PlayTrack(StartIndexForNewList(-1), true, mediaaccess::shuffle::Intent::NewList);   // v2.83: one entry, the shuffle cycle starts anew
             }
             return 0;
         } else if (wParam == VK_F2) {
@@ -1920,7 +1920,7 @@ static INT_PTR CALLBACK RadioDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
                                           g_radioStations[sel].name, L"");
                             g_playlist.clear();
                             g_playlist.push_back(g_radioStations[sel].url);
-                            PlayTrack(0);
+                            PlayTrack(StartIndexForNewList(-1), true, mediaaccess::shuffle::Intent::NewList);   // v2.83: one entry, the shuffle cycle starts anew
                         }
                     }
                     return TRUE;
@@ -2089,7 +2089,7 @@ static INT_PTR CALLBACK RadioDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
                                               r.name, L"");
                                 g_playlist.clear();
                                 g_playlist.push_back(streamUrl);
-                                PlayTrack(0);
+                                PlayTrack(StartIndexForNewList(-1), true, mediaaccess::shuffle::Intent::NewList);   // v2.83: one entry, the shuffle cycle starts anew
                             } else if (!hadOptions) {
                                 Speak(Ts("Could not get stream URL"));
                             }

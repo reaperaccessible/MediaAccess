@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include "bass.h"
+#include "mediaaccess/shuffle.h"  // v2.83 — the shuffle cycle
 
 struct Chapter;  // forward decl, full struct in types.h
 
@@ -67,9 +68,26 @@ void SetVolume(float vol, bool announce = true);
 void ToggleMute();
 
 // Track navigation
-void NextTrack(bool autoPlay = true);
+// v2.83 — where a Next comes from. Only the track end (OnTrackEnd, the end
+// of an mpv file) posts IDM_PLAY_NEXT with these lParam values; every other
+// sender (key, menu, tray, media key, command line) is the user.
+enum class NextCause { User, TrackEnd };
+constexpr LPARAM kNextTrackEndPaused = 0x4D41 + 1;  // end, next loaded paused (auto-advance off)
+constexpr LPARAM kNextTrackEndPlay   = 0x4D41 + 2;  // end, next plays
+void NextTrack(bool autoPlay = true, NextCause cause = NextCause::User);
 void PrevTrack();
-void PlayTrack(int index, bool autoPlay = true);
+// intent: what the caller means (shuffle cycle); a plain call is a choice.
+void PlayTrack(int index, bool autoPlay = true,
+               mediaaccess::shuffle::Intent intent = mediaaccess::shuffle::Intent::Choice);
+// v2.83 — loaders that replace g_playlist: the track to start with (shuffle
+// on: a new cycle; `chosen` = -1 for a whole list, first track at random).
+int StartIndexForNewList(int chosen);
+// v2.83 — "First," / "Last," and the current title, in one sentence.
+void SpeakListEdge(bool first);
+// v2.83 — decided before the gesture fade: nothing to play that way.
+bool NextIsAtEdge();
+bool PrevIsAtEdge();
+bool PrevRestartsCurrent();   // the 3-second rule, BASS and mpv
 void ToggleRepeatMode();
 
 // v2.11 — set the now-playing globals (and refresh the window title) for the

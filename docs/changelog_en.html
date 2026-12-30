@@ -8,6 +8,11 @@
 </head>
 <body>
 <h1>MediaAccess - Changelog</h1>
+<h2>Version 2.83</h2>
+<p><strong>Shuffle</strong> (the <kbd>H</kbd> key) is rebuilt. Songs no longer come in the same order at every launch. The first track of a folder or a list is drawn at random. Every track plays once before any other comes back. Previous track goes back to the track heard just before, and Next track then walks down in the same order. With no repeat, playback stops at the end of the cycle; with "Repeat all", a new cycle starts. The cycle is kept from one launch to the next with "Remember playback state on exit". Thanks to <strong>MamaPeach</strong> and <strong>Jim</strong>.</p>
+<p>At the edges of the list, <kbd>B</kbd> on the last track says "Last," followed by the title, and the track goes on, instead of stopping playback silently. <kbd>Z</kbd> on the first track takes the track back to its start and says "First," followed by the title.</p>
+<p>Fix: <kbd>Z</kbd> in the middle of a video always went to the previous video. After 3 seconds, it now takes it back to its start, as for audio.</p>
+<p>Fix: with "Announce track changes", NVDA said the new track twice: MediaAccess's announcement, then the whole window title. Only the short announcement is left. The option is now on in a new installation. If you already used MediaAccess, it keeps your setting: to turn it on, check it in the Speech tab of the Options.</p>
 <h2>Version 2.82</h2>
 <p>Fix: MediaAccess could close suddenly when opening some MP3 files, depending on the program that wrote their tags (title, artist, cover). This happened with tags in the old ID3v2.2 format that hold a cover, and with some damaged tags. These files now open, and their tags are read. Thanks to <strong>Jack</strong>.</p>
 <p>Fix: videos always played on the Windows default audio device. They now play on the device chosen in MediaAccess (Options, the device menu or the audio slots), and follow its changes, even during playback. Thanks to <strong>Jack</strong>.</p>

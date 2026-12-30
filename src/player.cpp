@@ -1844,10 +1844,11 @@ bool LoadFile(const wchar_t* path) {
 // lParam=1 signals "load the next track but don't auto-play", used when
 // auto-advance is disabled to leave the user in a paused state.
 void CALLBACK OnTrackEnd(HSYNC handle, DWORD channel, DWORD data, void* user) {
+    // v2.83 — values of their own, so nothing else is taken for a track end.
     if (g_autoAdvance || g_repeatMode != 0) {
-        PostMessage(g_hwnd, WM_COMMAND, IDM_PLAY_NEXT, 2);   // 2: end of track, no gesture fade
+        PostMessage(g_hwnd, WM_COMMAND, IDM_PLAY_NEXT, kNextTrackEndPlay);    // end of track, no gesture fade
     } else {
-        PostMessage(g_hwnd, WM_COMMAND, IDM_PLAY_NEXT, 1);
+        PostMessage(g_hwnd, WM_COMMAND, IDM_PLAY_NEXT, kNextTrackEndPaused);  // load the next one paused
     }
 }
 
@@ -2294,7 +2295,9 @@ static int CrossfadeDecideNext() {
     if (g_repeatMode == 1) {
         next = cur;
     } else if (g_shuffle && n > 1) {
-        do { next = rand() % n; } while (next == cur);
+        // v2.83 — the shuffle cycle answers, exactly as NextTrack will; -1 is
+        // the end of the cycle: no fade, the song ends and playback stops.
+        next = mediaaccess::shuffle::PeekNext(g_playlist, cur, g_repeatMode == 2);
     } else if (cur + 1 < n) {
         next = cur + 1;
     } else if (g_repeatMode == 2) {
@@ -2601,6 +2604,7 @@ static void CrossfadeTrackIsNow(int nextIndex) {
     s_xfRejected.clear();
 
     g_currentTrack = nextIndex;
+    if (g_shuffle) mediaaccess::shuffle::Commit(g_playlist, nextIndex, mediaaccess::shuffle::Intent::Next);
     g_sourceStream = s_song;
     float bitrate = 0;
     BASS_ChannelGetAttribute(s_song, BASS_ATTRIB_BITRATE, &bitrate);
@@ -2919,6 +2923,15 @@ void FreeCurrentStream() {
 // from the case where a live stream was Stop()'d and freed). If even that
 // fails, starts the first playlist item.
 void Play() {
+    // v2.83 — the shuffle cycle ended and playback stopped (repeat off): Play
+    // starts a new cycle with a track drawn at random, whatever the engine.
+    if (g_shuffle && g_playlist.size() > 1 && mediaaccess::shuffle::Ended() && !g_isBusy) {
+        const int first = mediaaccess::shuffle::PeekNext(g_playlist, g_currentTrack, g_repeatMode == 2);
+        if (first >= 0) {
+            PlayTrack(first, true, mediaaccess::shuffle::Intent::NewList);
+            return;
+        }
+    }
     if (g_activeEngine == PlaybackEngine::MPV) { MPVPlay(); UpdateStatusBar(); return; }
     if (!g_fxStream) {
         // Nothing loaded - check if we have a current track to reload
@@ -2937,9 +2950,10 @@ void Play() {
             }
             return;
         }
-        // No current track, try to play first track
+        // No current track, try to play first track (v2.83: with shuffle on,
+        // a new cycle and its first track drawn at random)
         if (!g_playlist.empty()) {
-            PlayTrack(0);
+            PlayTrack(StartIndexForNewList(-1), true, mediaaccess::shuffle::Intent::NewList);
         }
         return;
     }
@@ -3093,8 +3107,20 @@ void Seek(double seconds) {
 }
 
 // Seek by tracks (positive = forward, negative = backward)
+// v2.83: in shuffle, N places in the cycle (as N presses of Next or
+// Previous, without playing the tracks between); already at the edge,
+// "First," or "Last," and nothing else.
 void SeekTracks(int tracks) {
-    if (g_playlist.empty() || g_isBusy) return;
+    if (g_playlist.empty() || g_isBusy || tracks == 0) return;
+
+    if (g_shuffle && g_playlist.size() > 1) {
+        const int t = mediaaccess::shuffle::PeekStep(g_playlist, g_currentTrack, tracks, g_repeatMode == 2);
+        if (t < 0) { SpeakListEdge(tracks < 0); return; }
+        // Backward steps are confirmed as Previous: same rule, and an
+        // unreadable file is then skipped backward.
+        PlayTrack(t, true, tracks > 0 ? mediaaccess::shuffle::Intent::Step : mediaaccess::shuffle::Intent::Prev);
+        return;
+    }
 
     int newTrack = g_currentTrack + tracks;
     if (newTrack < 0) newTrack = 0;
@@ -3104,6 +3130,8 @@ void SeekTracks(int tracks) {
 
     if (newTrack != g_currentTrack) {
         PlayTrack(newTrack);
+    } else {
+        SpeakListEdge(tracks < 0);
     }
 }
 
@@ -3796,13 +3824,15 @@ void ApplyNowPlayingForCurrentTrack() {
 
 // The announcement of a new current track (PlayTrack, and the start of a
 // crossfade): the stream title, else "artist - title", else the file name.
-static void AnnounceCurrentTrackChange() {
+// What the track-change announcement says for the current track ("" when
+// there is nothing to say). v2.83: shared with the "First," / "Last," edge.
+static std::string CurrentTrackAnnouncementText(bool nameWithoutStream) {
     // For streams, announce the stream title; for files, announce title or filename
     HSTREAM stream = TagSourceStream();
     if (stream) {
         std::string streamTitle = GetStreamTitle(stream);
         if (!streamTitle.empty()) {
-            Speak(streamTitle);
+            return streamTitle;
         } else {
             std::string title = GetMetadataTag(stream, "TITLE");
             std::string artist = GetMetadataTag(stream, "ARTIST");
@@ -3817,28 +3847,48 @@ static void AnnounceCurrentTrackChange() {
             }
 
             if (!title.empty() && !artist.empty()) {
-                Speak(artist + " - " + title);
+                return artist + " - " + title;
             } else if (!title.empty()) {
-                Speak(title);
-            } else {
-                // Fall back to filename
-                std::wstring path = g_playlist[g_currentTrack];
-                const wchar_t* lastSlash = wcsrchr(path.c_str(), L'\\');
-                if (!lastSlash) lastSlash = wcsrchr(path.c_str(), L'/');
-                std::wstring filename = lastSlash ? (lastSlash + 1) : path;
-                char buf[512];
-                WideCharToMultiByte(CP_UTF8, 0, filename.c_str(), -1, buf, sizeof(buf), nullptr, nullptr);
-                Speak(buf);
+                return title;
             }
         }
     }
+    // Fall back to filename. With no BASS stream (a video) the track-change
+    // announcement stays silent as before; the edge announcement names it.
+    if (g_currentTrack < 0 || g_currentTrack >= static_cast<int>(g_playlist.size())) return std::string();
+    if (!stream && !nameWithoutStream) return std::string();
+    std::wstring path = g_playlist[g_currentTrack];
+    const wchar_t* lastSlash = wcsrchr(path.c_str(), L'\\');
+    if (!lastSlash) lastSlash = wcsrchr(path.c_str(), L'/');
+    std::wstring filename = lastSlash ? (lastSlash + 1) : path;
+    char buf[512];
+    WideCharToMultiByte(CP_UTF8, 0, filename.c_str(), -1, buf, sizeof(buf), nullptr, nullptr);
+    return buf;
+}
+
+static void AnnounceCurrentTrackChange() {
+    std::string text = CurrentTrackAnnouncementText(false);
+    if (!text.empty()) Speak(text);
+}
+
+// v2.83 — at the edge of the list (or of the shuffle cycle): one sentence,
+// "First," or "Last," then the current title. Nothing else speaks, the song
+// goes on, no gesture fade.
+void SpeakListEdge(bool first) {
+    std::string text = CurrentTrackAnnouncementText(true);
+    std::string edge = first ? Ts("First,") : Ts("Last,");
+    Speak(text.empty() ? edge : edge + " " + text);
 }
 
 // g_isBusy gate prevents re-entrancy from rapid Next/Prev presses.
-void PlayTrack(int index, bool autoPlay) {
+void PlayTrack(int index, bool autoPlay, mediaaccess::shuffle::Intent intent) {
+    using mediaaccess::shuffle::Intent;
     // v2.72 — a track change arriving while a YouTube wait is on screen (Next
     // key, end of track) is ignored: treating the gate's refusal as a load
     // failure would skip playlist items one after another.
+    // v2.83 — these early returns confirm nothing on purpose: a new list's
+    // shuffle cycle prepared by its loader stays waiting, and the next
+    // confirmation (whatever it is) adopts it. Do not drop it here.
     if (YtdlpWaitShown()) return;
     if (g_isBusy) return;  // Prevent re-entrancy
     if (index < 0 || index >= static_cast<int>(g_playlist.size())) {
@@ -3853,9 +3903,15 @@ void PlayTrack(int index, bool autoPlay) {
     }
 
     // Try to load tracks, skipping failures (up to 10 attempts to prevent infinite loop)
+    // v2.83 — in shuffle, a failed track is set aside for this cycle and the
+    // next try follows the cycle in the direction we were going.
+    const bool shuffled = g_shuffle && g_playlist.size() > 1;
+    const bool backward = intent == Intent::Prev;
+    const int lastPlayed = g_currentTrack;
     int attempts = 0;
     bool loadedSuccessfully = false;
-    while (index < static_cast<int>(g_playlist.size()) && attempts < 10) {
+    bool cycleOver = false;
+    while (index >= 0 && index < static_cast<int>(g_playlist.size()) && attempts < 10) {
         g_currentTrack = index;
         if (LoadFile(g_playlist[index].c_str())) {
             loadedSuccessfully = true;
@@ -3865,11 +3921,28 @@ void PlayTrack(int index, bool autoPlay) {
         }
         // Try next track if this one failed and we have multiple files
         if (g_playlist.size() > 1) {
-            index++;
             attempts++;
+            if (shuffled) {
+                mediaaccess::shuffle::MarkUnplayable(g_playlist, index);
+                index = backward ? mediaaccess::shuffle::PeekPrev(g_playlist, -1)
+                                 : mediaaccess::shuffle::PeekNext(g_playlist, -1, g_repeatMode == 2);
+                if (index < 0) { cycleOver = true; break; }
+            } else {
+                index++;
+            }
         } else {
             break;  // Single file, don't loop
         }
+    }
+    if (loadedSuccessfully && g_shuffle) mediaaccess::shuffle::Commit(g_playlist, index, intent);
+    if (cycleOver) {
+        // Nothing left to play in this cycle: stopped, as at its end; Play
+        // then starts a new cycle.
+        g_isBusy = false;
+        Stop();
+        g_currentTrack = (lastPlayed >= 0 && lastPlayed < static_cast<int>(g_playlist.size())) ? lastPlayed : -1;
+        mediaaccess::shuffle::MarkEnded();
+        return;
     }
 
     // If autoPlay is false, pause immediately after loading
@@ -3904,24 +3977,32 @@ void PlayTrack(int index, bool autoPlay) {
 // modes. Repeat-one restarts the current track. Repeat-all wraps from the
 // last entry back to the first. No-repeat stops playback at the end.
 // Shuffle picks a random entry other than the current one.
-void NextTrack(bool autoPlay) {
+// v2.83 — shuffle follows the cycle (src/shuffle.cpp). At the end with no
+// repeat: a track end stops playback; the Next key says "Last," and the song
+// goes on.
+void NextTrack(bool autoPlay, NextCause cause) {
     if (g_playlist.empty() || g_isBusy) return;
 
     // Repeat one: restart current track
     if (g_repeatMode == 1 && g_currentTrack >= 0 && g_currentTrack < static_cast<int>(g_playlist.size())) {
-        PlayTrack(g_currentTrack, autoPlay);
+        PlayTrack(g_currentTrack, autoPlay, mediaaccess::shuffle::Intent::Next);
         return;
     }
 
     int next;
     if (g_shuffle && g_playlist.size() > 1) {
-        // Random track (excluding current). A crossfade decides the next song
-        // ahead of time: the same one comes, faded or not.
+        // A crossfade decides the next song ahead of time, from the same
+        // cycle: the same one comes, faded or not.
         next = CrossfadePlannedNext();
-        if (next < 0 || next == g_currentTrack) {
-            do {
-                next = rand() % static_cast<int>(g_playlist.size());
-            } while (next == g_currentTrack && g_playlist.size() > 1);
+        if (next < 0) next = mediaaccess::shuffle::PeekNext(g_playlist, g_currentTrack, g_repeatMode == 2);
+        if (next < 0) {
+            if (cause == NextCause::TrackEnd) {
+                Stop();
+                mediaaccess::shuffle::MarkEnded();
+            } else {
+                SpeakListEdge(false);
+            }
+            return;
         }
     } else {
         next = g_currentTrack + 1;
@@ -3929,14 +4010,68 @@ void NextTrack(bool autoPlay) {
             // Repeat all: wrap to start
             if (g_repeatMode == 2) {
                 next = 0;
-            } else {
+            } else if (cause == NextCause::TrackEnd) {
                 // End of playlist - stop
                 Stop();
+                return;
+            } else {
+                SpeakListEdge(false);
                 return;
             }
         }
     }
-    PlayTrack(next, autoPlay);
+    PlayTrack(next, autoPlay, mediaaccess::shuffle::Intent::Next);
+}
+
+// True when Next has nothing to play (decided before the gesture fade).
+bool NextIsAtEdge() {
+    const int n = static_cast<int>(g_playlist.size());
+    if (n == 0) return true;
+    if (g_repeatMode == 1 && g_currentTrack >= 0 && g_currentTrack < n) return false;
+    if (g_shuffle && n > 1) {
+        if (CrossfadePlannedNext() >= 0) return false;
+        return mediaaccess::shuffle::AtEdge(g_playlist, g_currentTrack, true, g_repeatMode == 2);
+    }
+    return g_currentTrack + 1 >= n && g_repeatMode != 2;
+}
+
+// v2.83 — the 3-second rule of Previous, one helper for both engines (BASS
+// and mpv): more than 3 seconds into the track (source time), Previous goes
+// back to its start. A live stream with no length is never rewound.
+bool PrevRestartsCurrent() {
+    if (g_activeEngine == PlaybackEngine::MPV) {
+        return !MPVIsStopped() && MPVGetLength() > 0 && MPVGetPosition() > 3.0;
+    }
+    if (g_fxStream) {
+        TempoProcessor* processor = GetTempoProcessor();
+        return processor && processor->IsActive() && processor->GetPosition() > 3.0;
+    }
+    return false;
+}
+
+static void RestartCurrentTrack() {
+    if (g_activeEngine == PlaybackEngine::MPV) {
+        SeekToPosition(0.0, false);   // mpv keeps play or pause across a seek
+        return;
+    }
+    TempoProcessor* processor = g_fxStream ? GetTempoProcessor() : nullptr;
+    if (processor && processor->IsActive()) {
+        processor->SetPosition(0);
+        UpdateStatusBar();
+    }
+}
+
+static int PreviousIndex() {
+    if (g_shuffle && g_playlist.size() > 1)
+        return mediaaccess::shuffle::PeekPrev(g_playlist, g_currentTrack);
+    return g_currentTrack >= 1 ? g_currentTrack - 1 : -1;
+}
+
+// True when Previous has nothing to go back to (decided before the gesture fade).
+bool PrevIsAtEdge() {
+    if (g_playlist.empty()) return true;
+    if (PrevRestartsCurrent()) return false;
+    return PreviousIndex() < 0;
 }
 
 // Cycle repeat mode: off -> repeat one -> repeat all -> off
@@ -3951,25 +4086,38 @@ void ToggleRepeatMode() {
 // seconds into the current track, jump to the start of THIS track;
 // otherwise actually go to the prior track. Most users expect this even
 // though "Previous" sounds like it should always step backwards.
+// v2.83: in shuffle, the track heard just before; at the start, the track
+// goes back to its beginning and "First," is said once (no reload).
 void PrevTrack() {
     if (g_playlist.empty() || g_isBusy) return;
 
     // If we're more than 3 seconds in, restart current track
-    if (g_fxStream) {
-        TempoProcessor* processor = GetTempoProcessor();
-        if (processor && processor->IsActive()) {
-            double pos = processor->GetPosition();
-            if (pos > 3.0) {
-                processor->SetPosition(0);
-                UpdateStatusBar();
-                return;
-            }
-        }
+    if (PrevRestartsCurrent()) {
+        RestartCurrentTrack();
+        return;
     }
 
-    int prev = g_currentTrack - 1;
-    if (prev < 0) prev = 0;
-    PlayTrack(prev);
+    const int prev = PreviousIndex();
+    if (prev < 0) {
+        RestartCurrentTrack();
+        SpeakListEdge(true);
+        return;
+    }
+    PlayTrack(prev, true, mediaaccess::shuffle::Intent::Prev);
+}
+
+// v2.83 — every loader that REPLACES g_playlist asks here which track to
+// start with. Shuffle on: a new cycle (its first track drawn at random, or
+// `chosen` first). Shuffle off: the state is dropped, `chosen` or 0.
+int StartIndexForNewList(int chosen) {
+    const int n = static_cast<int>(g_playlist.size());
+    if (!g_shuffle) {
+        mediaaccess::shuffle::Reset();
+        return (chosen >= 0 && chosen < n) ? chosen : 0;
+    }
+    const int first = (chosen >= 0 && chosen < n) ? mediaaccess::shuffle::NewListFrom(g_playlist, chosen)
+                                                  : mediaaccess::shuffle::NewList(g_playlist);
+    return first < 0 ? 0 : first;
 }
 
 // Tear down BASS and re-init it on a different output device.

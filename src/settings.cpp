@@ -326,7 +326,7 @@ void LoadSettings() {
     }
 
     // Load speech settings
-    g_speechTrackChange = GetPrivateProfileIntW(L"Speech", L"TrackChange", 0, g_configPath.c_str()) != 0;
+    g_speechTrackChange = GetPrivateProfileIntW(L"Speech", L"TrackChange", 1, g_configPath.c_str()) != 0;
     g_speechVolume = GetPrivateProfileIntW(L"Speech", L"Volume", 1, g_configPath.c_str()) != 0;
     g_speechSeekPosition = GetPrivateProfileIntW(L"Speech", L"AnnounceSeekPosition", 1, g_configPath.c_str()) != 0;  // v1.65
     g_speakSubtitles = GetPrivateProfileIntW(L"Speech", L"SpeakSubtitles", 0, g_configPath.c_str()) != 0;  // v1.81
@@ -984,10 +984,47 @@ void SaveSettings() {
     }
 }
 
+// v2.83 — the shuffle cycle, in a section of its own, emptied at every save
+// like [Playlist] so no old part can stay: Tracks= (the list size), Parts=,
+// then Part0=, Part1=... of at most 1,000 characters. Empty when the state is
+// not remembered, shuffle is off, or nothing is worth keeping.
+static void SaveShuffleState() {
+    WritePrivateProfileSectionW(L"Shuffle", L"", g_configPath.c_str());
+    if (!g_rememberState || !g_shuffle) return;
+    const std::wstring data = mediaaccess::shuffle::Save(g_playlist);
+    if (data.empty()) return;
+    const size_t kPart = 1000;
+    const size_t parts = (data.size() + kPart - 1) / kPart;
+    WritePrivateProfileStringW(L"Shuffle", L"Tracks", std::to_wstring(g_playlist.size()).c_str(), g_configPath.c_str());
+    WritePrivateProfileStringW(L"Shuffle", L"Parts", std::to_wstring(parts).c_str(), g_configPath.c_str());
+    for (size_t i = 0; i < parts; ++i) {
+        const std::wstring key = L"Part" + std::to_wstring(i);
+        WritePrivateProfileStringW(L"Shuffle", key.c_str(), data.substr(i * kPart, kPart).c_str(), g_configPath.c_str());
+    }
+}
+
+// "" when the section is missing or does not match the restored list; the
+// shuffle module checks everything else and starts a new cycle on any doubt.
+static std::wstring ReadShuffleState() {
+    const int tracks = GetPrivateProfileIntW(L"Shuffle", L"Tracks", -1, g_configPath.c_str());
+    const int parts = GetPrivateProfileIntW(L"Shuffle", L"Parts", 0, g_configPath.c_str());
+    if (tracks != static_cast<int>(g_playlist.size()) || parts <= 0 || parts > 100000) return L"";
+    std::wstring data;
+    for (int i = 0; i < parts; ++i) {
+        const std::wstring key = L"Part" + std::to_wstring(i);
+        wchar_t buf[2048] = {0};
+        GetPrivateProfileStringW(L"Shuffle", key.c_str(), L"", buf, 2048, g_configPath.c_str());
+        if (buf[0] == L'\0') return L"";
+        data += buf;
+    }
+    return data;
+}
+
 // Save current playback state (file and position)
 void SavePlaybackState() {
     // Clear old playlist entries
     WritePrivateProfileSectionW(L"Playlist", L"", g_configPath.c_str());
+    SaveShuffleState();   // v2.83
 
     if (!g_rememberState) {
         WritePrivateProfileStringW(L"State", L"LastFile", L"", g_configPath.c_str());
@@ -1084,6 +1121,9 @@ void LoadPlaybackState() {
                 currentTrack = 0;
             }
             g_currentTrack = currentTrack;
+            // v2.83 — the shuffle cycle goes on where it was; at the slightest
+            // mismatch a new cycle starts with the current track.
+            if (g_shuffle) mediaaccess::shuffle::Load(g_playlist, g_currentTrack, ReadShuffleState());
 
             // LoadFile handles both files and URLs
             if (LoadFile(g_playlist[g_currentTrack].c_str())) {

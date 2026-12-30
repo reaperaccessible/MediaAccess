@@ -153,7 +153,7 @@ void CheckScheduledEvents() {
             }
 
             // Always play the track first - recording requires audio to flow through the stream
-            PlayTrack(0);
+            PlayTrack(StartIndexForNewList(-1), true, mediaaccess::shuffle::Intent::NewList);   // v2.83: one entry, the shuffle cycle starts anew
 
             // Start recording AFTER playback begins (requires active stream)
             if (shouldRecord && !g_isRecording) {

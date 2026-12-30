@@ -47,6 +47,7 @@
 #include "download_manager.h"
 #include "updater.h"
 #include "resource.h"
+#include "mediaaccess/window_accessible.h"
 #include "mediaaccess/loudness.h"   // crossfade phase 5 — volume analysis
 #include "video_engine.h"
 #include "mediaaccess/version.h"   // APP_VERSION, BUILD_COMMIT, GITHUB_REPO (Help -> About)
@@ -608,7 +609,7 @@ static void PasteMediaFromClipboard() {
     g_currentTrack = -1;
     for (const auto& f : files) g_playlist.push_back(f);
     NotifyPlaylistContentChanged();   // v2.69 — an open manager must not show the old list
-    PlayTrack(0);
+    PlayTrack(StartIndexForNewList(-1), true, mediaaccess::shuffle::Intent::NewList);   // v2.83: a whole list
     if (files.size() == 1) {
         Speak(Ts("Pasted 1 item"));
     } else {
@@ -641,7 +642,7 @@ static bool DispatchDynamicRangeCommand(WORD cmdId) {
             g_playlist.clear();
             g_playlist.push_back(g_recentFiles[idx]);
             g_currentTrack = -1;
-            PlayTrack(0);
+            PlayTrack(StartIndexForNewList(-1), true, mediaaccess::shuffle::Intent::NewList);   // v2.83: one entry, the cycle starts anew
         }
         return true;
     }
@@ -771,6 +772,18 @@ static void CancelDeferredExit(HWND hwnd) {
 // Window procedure
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
+        case WM_GETOBJECT: {
+            // v2.83 — the title changes at every track, and NVDA/JAWS read the
+            // new title of the focused window on their own. With "Announce
+            // track changes" on, MediaAccess says the track itself: give screen
+            // readers a fixed name so only one voice speaks. With it off (the
+            // default), the title read by the screen reader is the only voice:
+            // keep it.
+            if (!g_speechTrackChange) break;
+            const LRESULT r = FixedNameAccessible(hwnd, wParam, lParam, APP_NAME);
+            if (r) return r;
+            break;
+        }
         case WM_CREATE: {
             g_hwnd = hwnd;
             // v2.72 — start the yt-dlp check FIRST, before anything below can
@@ -845,12 +858,12 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 g_pendingCuePath.clear();
                 OpenCueSheet(cue);
             } else if (!g_playlist.empty()) {
-                int startIndex = 0;
+                int startIndex = -1;   // v2.83: a whole list (folder, files, playlist)
                 if (g_playlist.size() == 1 && ShouldExpandToFolder(g_playlist[0])) {
                     std::wstring singleFile = g_playlist[0];
-                    startIndex = ExpandFileToFolder(singleFile, g_playlist);
+                    startIndex = ExpandFileToFolder(singleFile, g_playlist);   // a precise file
                 }
-                PlayTrack(startIndex);
+                PlayTrack(StartIndexForNewList(startIndex), true, mediaaccess::shuffle::Intent::NewList);
             } else if (g_cliHadPathArg) {
                 // v2.65 — a path was given but nothing playable came out of it
                 // (typically a folder of unsupported formats). Say so, instead of
@@ -1116,15 +1129,15 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                     Speak(Ts("No playable file in this folder"));
                 }
                 if (!g_pendingFiles.empty()) {
-                    int startIndex = 0;
+                    int startIndex = -1;   // v2.83: a whole list (folder, files, playlist)
                     if (g_pendingFiles.size() == 1 && ShouldExpandToFolder(g_pendingFiles[0])) {
-                        startIndex = ExpandFileToFolder(g_pendingFiles[0], g_playlist);
+                        startIndex = ExpandFileToFolder(g_pendingFiles[0], g_playlist);   // a precise file
                         g_pendingFiles.clear();
                     } else {
                         g_playlist = std::move(g_pendingFiles);
                         g_pendingFiles.clear();
                     }
-                    PlayTrack(startIndex);
+                    PlayTrack(StartIndexForNewList(startIndex), true, mediaaccess::shuffle::Intent::NewList);
                     NotifyPlaylistContentChanged();   // v2.69 — the list was replaced
                     // v2.69 (Nicolas) — with the playlist window open it is the
                     // one the user is working in (radio cart wall). Pulling the
@@ -1183,8 +1196,16 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                         // is playing) do we start, at the FIRST ITEM WE JUST ADDED,
                         // so the user hears what they queued and not last session's
                         // first track.
-                        if (!IsCurrentlyPlaying() && !IsCurrentlyPaused())
-                            PlayTrack(static_cast<int>(firstAdded));
+                        // v2.83 — with shuffle on, a new cycle that starts with
+                        // one of the added tracks, drawn at random, then the
+                        // other added ones, then the rest of the list.
+                        if (!IsCurrentlyPlaying() && !IsCurrentlyPaused()) {
+                            if (g_shuffle && g_playlist.size() > 1)
+                                PlayTrack(mediaaccess::shuffle::NewListFromGroup(g_playlist, static_cast<int>(firstAdded), added),
+                                          true, mediaaccess::shuffle::Intent::NewList);
+                            else
+                                PlayTrack(static_cast<int>(firstAdded));
+                        }
                     }
                 }
             } else if (wParam == IDT_SCHEDULER) {
@@ -2014,7 +2035,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                     Stop();
                     break;
                 case IDM_PLAY_PREV:
-                    if (GestureFadeBegin(IDM_PLAY_PREV)) break;
+                    // v2.83 — at the edge, no gesture fade: PrevTrack says
+                    // "First," and the song goes on at full volume.
+                    if (!PrevIsAtEdge() && GestureFadeBegin(IDM_PLAY_PREV)) break;
                     PrevTrack();
                     break;
                 case IDM_PLAY_NEXT:
@@ -2023,13 +2046,22 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                     // it returns true once it has advanced (or announced end-of-
                     // results), so we skip the local-playlist NextTrack below.
                     if (YouTubeAutoplayNext()) break;
-                    // lParam==1 means don't auto-play (e.g., when auto-advance is
-                    // disabled); 2 is the end of a track (autoplay, no gesture fade).
-                    if (lParam == 0 && GestureFadeBegin(IDM_PLAY_NEXT)) break;
-                    NextTrack(lParam != 1);
+                    // v2.83 — only a track end (OnTrackEnd, the end of an mpv
+                    // file) posts kNextTrackEnd*: paused = don't auto-play
+                    // (auto-advance off). Everything else is the user; at the
+                    // edge there is no gesture fade (NextTrack says "Last,").
+                    {
+                        const bool trackEnd = lParam == kNextTrackEndPlay || lParam == kNextTrackEndPaused;
+                        if (!trackEnd && !NextIsAtEdge() && GestureFadeBegin(IDM_PLAY_NEXT)) break;
+                        NextTrack(lParam != kNextTrackEndPaused, trackEnd ? NextCause::TrackEnd : NextCause::User);
+                    }
                     break;
                 case IDM_PLAY_SHUFFLE:
                     g_shuffle = !g_shuffle;
+                    // v2.83 — on: a new cycle starts with the current track;
+                    // off: the order of the list resumes after it.
+                    if (g_shuffle) mediaaccess::shuffle::StartFrom(g_playlist, g_currentTrack);
+                    else mediaaccess::shuffle::Reset();
                     Speak(g_shuffle ? Ts("Shuffle on") : Ts("Shuffle off"));
                     CheckMenuItem(GetMenu(hwnd), IDM_PLAY_SHUFFLE, g_shuffle ? MF_CHECKED : MF_UNCHECKED);
                     SaveSettings();

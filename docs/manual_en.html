@@ -406,6 +406,20 @@
 </tbody>
 </table>
 
+<h3>Previous track, next track and shuffle</h3>
+<p><kbd>B</kbd> goes to the next track and <kbd>Z</kbd> back to the previous one. After the first 3 seconds of a track, audio or video, <kbd>Z</kbd> first takes it back to its start; a second press goes to the track before. A live stream with no length, such as a radio, has no start to go back to: there <kbd>Z</kbd> changes track.</p>
+<p>At the edges of the list, nothing cuts off. On the last track, <kbd>B</kbd> says "Last," followed by the title, and the track goes on; on the first, <kbd>Z</kbd> takes the track back to its start and says "First," followed by the title. Jumps of one or more tracks with <kbd>←</kbd> and <kbd>→</kbd> (the "tracks" seek units) also stop at the edge, with the same announcement. When the last track ends by itself, with no repeat, playback stops.</p>
+<p><kbd>H</kbd> turns <strong>shuffle</strong> on or off ("Shuffle on", "Shuffle off"). MediaAccess then mixes the list and plays it as a cycle: every track plays once, in a new order on every cycle and at every launch. The current track opens the cycle; when you load a whole list or a folder, the first track is drawn at random; when you open one particular file, it plays first, then the rest is mixed. With shuffle off, playback goes on in the order of the list, after the current track.</p>
+<ul>
+  <li><strong>Next</strong>, from the key, at the end of a track or through the crossfade, gives the next track of the cycle, always the same one whichever way it comes.</li>
+  <li><strong>Previous</strong> goes back to the track heard just before, and so on up to the first track of the cycle. <strong>Next</strong> then walks down in the same order, then goes on with the tracks not heard yet.</li>
+  <li><strong>Track jumps</strong> move forward or back in the cycle, like as many presses of Next or Previous, without playing the tracks in between.</li>
+  <li><strong>Choosing a track</strong> in the list, by a bookmark or a CUE track plays it at once; if it had not played yet, it will not come again in this cycle. Previous then goes back to the track you were listening to.</li>
+  <li><strong>At the end of the cycle</strong>: with "Repeat all", a new cycle starts, never with the track that just played; with no repeat, playback stops, and <kbd>B</kbd> on the last track says "Last,". After the stop, Play or <kbd>B</kbd> start a new cycle.</li>
+  <li>An <strong>unreadable file</strong> is set aside for the cycle. A track added to the list takes a random place among those still to be heard; a removed track leaves the cycle.</li>
+  <li>With <strong>Remember playback state on exit</strong> (Tools → Options → Playback tab), the cycle is kept with the list: at the next launch, it goes on without repeating what already played.</li>
+</ul>
+
 <h3>From one song to the next: the crossfade</h3>
 <p>In a playlist or a folder of audio files, MediaAccess can fade the end of a song into the next one, as on the radio: a few seconds before the end, the next song rises while the first one goes down. <kbd>F</kbd> turns the crossfade on or off and announces "Crossfade on" or "Crossfade off". The same command is a check item of the <strong>Playback</strong> menu, and of the main window's context menu (<kbd>Applications</kbd> key or <kbd>Shift</kbd>+<kbd>F10</kbd>), which also offers shuffle (<kbd>H</kbd>), the repeat mode (<kbd>E</kbd>) and the bookmarks (<a href="#bookmarks">section 10</a>). The crossfade is off at first launch; its settings are in the <strong>Crossfade</strong> tab of the Options (<a href="#options">section 22</a>).</p>
 <ul>
@@ -1273,7 +1287,7 @@
 
 <h3>Speech tab</h3>
 <ul>
-  <li><strong>Announce track changes</strong> (off by default)</li>
+  <li><strong>Announce track changes</strong> (on by default) — MediaAccess says the title of the new track, in one short announcement. Your screen reader does not read the window title on top of it. Unchecked, MediaAccess says nothing itself: NVDA or JAWS then reads the whole window title, for example "MediaAccess - (Local) - Artist - Title".</li>
   <li><strong>Speak volume when adjusted</strong> (on by default)</li>
   <li><strong>Speak effect value when adjusted</strong> (on by default)</li>
   <li><strong>Announce YouTube effects activation</strong> (on by default) — when a YouTube video plays in hybrid mode, playback starts via libmpv (no effects) then swaps to BASS once the download completes. This announcement tells you when the BASS effects (tempo, pitch, EQ, etc.) become available. Uncheck if you find the announcement repetitive.</li>

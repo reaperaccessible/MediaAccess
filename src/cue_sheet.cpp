@@ -349,7 +349,7 @@ bool OpenCueSheet(const std::wstring& cuePath, bool restoreMode) {
             g_playlist.clear();
             g_playlist.push_back(audio);
             g_currentTrack = 0;
-            PlayTrack(0, autoPlay);
+            PlayTrack(StartIndexForNewList(-1), autoPlay, mediaaccess::shuffle::Intent::NewList);   // v2.83: one entry
             NotifyPlaylistTrackChanged();
             return true;
         }
@@ -366,7 +366,8 @@ bool OpenCueSheet(const std::wstring& cuePath, bool restoreMode) {
         g_playlist.clear();
         g_playlist.push_back(audio);
         g_currentTrack = 0;
-        PlayTrack(0, autoPlay);
+        // v2.83: one entry (its tracks are chapters): shuffle changes nothing
+        PlayTrack(StartIndexForNewList(-1), autoPlay, mediaaccess::shuffle::Intent::NewList);
 
         g_chaptersAreCueTracks = !chapters.empty();
         NotifyPlaylistTrackChanged();
@@ -393,7 +394,9 @@ bool OpenCueSheet(const std::wstring& cuePath, bool restoreMode) {
         return false;
     }
     g_currentTrack = 0;
-    PlayTrack(0, autoPlay);
+    // v2.83: a real list of files, shuffle applies as anywhere (on a restore
+    // at startup, the saved state decides afterwards: start at the first)
+    PlayTrack(StartIndexForNewList(restoreMode ? 0 : -1), autoPlay, mediaaccess::shuffle::Intent::NewList);
     NotifyPlaylistTrackChanged();
     return true;
 }

@@ -1450,7 +1450,7 @@ static INT_PTR CALLBACK PodcastDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
                                 }
                                 SetNowPlaying(SourceType::Podcast,
                                               podName, epTitle);
-                                PlayTrack(0, true);
+                                PlayTrack(StartIndexForNewList(0), true, mediaaccess::shuffle::Intent::NewList);   // v2.83: episodes keep their order to start with
                                 if (g_playlist.size() == 1) {
                                     Speak(Ts("Playing"));
                                 } else {
@@ -1905,7 +1905,7 @@ static INT_PTR CALLBACK PodcastDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
                                           g_podcastEpisodes[sel].title);
                             g_playlist.clear();
                             g_playlist.push_back(g_podcastEpisodes[sel].audioUrl);
-                            PlayTrack(0, true);
+                            PlayTrack(StartIndexForNewList(-1), true, mediaaccess::shuffle::Intent::NewList);   // v2.83: one entry, the shuffle cycle starts anew
                             Speak(Ts("Playing"));
                         }
                     }

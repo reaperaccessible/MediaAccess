@@ -155,7 +155,7 @@ static void JumpToBookmark(const Bookmark& bm) {
         g_playlist.clear();
         g_playlist.push_back(bm.filePath);
         g_currentTrack = -1;
-        PlayTrack(0);
+        PlayTrack(StartIndexForNewList(-1), true, mediaaccess::shuffle::Intent::NewList);   // v2.83: one entry, the shuffle cycle starts anew
     }
 
     // Seek to position (give a moment for file to load if needed)

@@ -39,8 +39,6 @@ void Play();
 void Pause();
 void Stop();
 void PlayPause();
-void NextTrack();
-void PrevTrack();
 void VolumeUp();
 void VolumeDown();
 // SetVolume is declared in player.h (included above).

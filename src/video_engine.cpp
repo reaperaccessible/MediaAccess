@@ -15,6 +15,7 @@
 #include "mediaaccess/logger.h"
 #include "mediaaccess/ytdlp_updater.h"  // v2.72 — GetYtdlpPath
 #include "mediaaccess/wasapi_loopback.h" // v2.82 — endpoint-id comparison
+#include "mediaaccess/player.h"          // v2.83 — kNextTrackEndPlay
 #include "mpv/client.h"
 #include "resource.h"
 
@@ -343,7 +344,7 @@ static DWORD WINAPI MPVEventThread(LPVOID /*param*/)
                 g_mpvEofReached.store(eof);
                 if (eof) {
                     if (!g_mpvEndPosted.exchange(true))   // post at most once per end
-                        PostMessageW(g_hwnd, WM_COMMAND, MAKEWPARAM(204, 0), 0);
+                        PostMessageW(g_hwnd, WM_COMMAND, MAKEWPARAM(204, 0), kNextTrackEndPlay);  // v2.83: a track end
                 } else {
                     g_mpvEndPosted.store(false);          // re-armed for the next end
                 }
@@ -386,7 +387,7 @@ static DWORD WINAPI MPVEventThread(LPVOID /*param*/)
             auto* ef = static_cast<mpv_event_end_file*>(ev->data);
             if (ef && ef->reason == MPV_END_FILE_REASON_EOF) {
                 if (!g_mpvEndPosted.exchange(true))   // paired with the eof-reached guard above
-                    PostMessageW(g_hwnd, WM_COMMAND, MAKEWPARAM(204, 0), 0);
+                    PostMessageW(g_hwnd, WM_COMMAND, MAKEWPARAM(204, 0), kNextTrackEndPlay);  // v2.83: a track end
             } else if (ef && ef->reason == MPV_END_FILE_REASON_ERROR) {
                 // v1.77 — surface load failures (the bug Sèb reported on
                 // W9 .ts: MPV silently rejected the file). Capture the
